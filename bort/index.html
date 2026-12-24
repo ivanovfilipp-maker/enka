@@ -1,0 +1,67 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Последний борт</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Последний борт">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0b0d0d">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/180.png"><link rel="icon" href="icons/192.png"><meta name="robots" content="noindex">
+<script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
+<style>
+:root{--ink:#f2f0ea;--pink:#f08ab4;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0d0d;color:var(--ink);overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:500 16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:none}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:3px}[hidden]{display:none!important}
+#c,#pad{position:fixed;inset:0;width:100%;height:100%;display:block}#c{opacity:0;transition:opacity .8s}body[data-s] #c{opacity:1}
+.hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:0 1px 3px #000c}body[data-s=play] .hud{opacity:1}
+#goal{position:absolute;left:calc(20px + var(--sl));top:calc(16px + var(--st));max-width:min(46vw,340px);font-weight:600;font-size:15px;opacity:0;transition:opacity .5s;padding-left:12px;border-left:3px solid var(--pink)}#goal.on{opacity:1;animation:gl 1.2s}@keyframes gl{0%{transform:translateX(-12px);opacity:0}}
+#hpw{position:absolute;left:calc(20px + var(--sl));top:calc(8px + var(--st));width:110px;height:3px;background:#0007}#hpb{height:100%;background:var(--ink);transform-origin:left}
+#save{position:absolute;right:calc(76px + var(--sr));top:calc(18px + var(--st));font-size:13px;opacity:0}#save.on{animation:sv 2.6s}@keyframes sv{15%,70%{opacity:.85}}
+#sub{position:absolute;left:50%;bottom:calc(76px + var(--sb));transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 400px));text-align:center;font-size:18px;line-height:1.35;font-weight:600;opacity:0;transition:opacity .25s;text-wrap:balance}#sub.on{opacity:1}#sub b{display:block;font-size:13px;opacity:.7}#sub.r{color:#cfe6c8}
+body.ph .hud{z-index:4}body.ph #sub{left:calc(22px + var(--sl));transform:none;text-align:left;max-width:27vw;bottom:calc(24px + var(--sb))}body.ph #tor,body.ph #x{display:none}
+@media(max-width:760px){body.ph #sub{max-width:80vw;bottom:auto;top:calc(24px + var(--st))}#sub{max-width:calc(100vw - 48px);bottom:calc(290px + var(--sb))}}
+#ammo{position:absolute;right:calc(26px + var(--sr));bottom:calc(16px + var(--sb));font:700 28px/1 ui-monospace,Menlo,Consolas,monospace;display:none}#ammo span{font-size:15px;opacity:.75}body[data-i=pistol] #ammo{display:block}
+#x{position:absolute;left:50%;top:50%;transition:opacity .15s}#x::before{content:"";position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
+#hit{position:absolute;left:calc(50% - 13px);top:calc(50% - 13px);width:26px;height:26px;opacity:0;background:linear-gradient(45deg,#0000 calc(50% - 1px),currentColor 0 calc(50% + 1px),#0000 0),linear-gradient(-45deg,#0000 calc(50% - 1px),currentColor 0 calc(50% + 1px),#0000 0);-webkit-mask:radial-gradient(#0000 5px,#000 6px);mask:radial-gradient(#0000 5px,#000 6px)}#hit.k{color:#ff5a42}#hit.h{color:#ffd24a}#hit.an{animation:h .26s}@keyframes h{0%{opacity:1;transform:scale(1.25)}100%{opacity:0}}
+#act{position:fixed;left:50%;top:62%;transform:translateX(-50%);min-height:50px;padding:0 22px;border-radius:4px;background:#0d0f0fb8;border:1px solid #f2f0ea8c;font-weight:700;z-index:2;display:none;white-space:nowrap}body[data-s=play] #act{display:block}#act::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pink);margin-right:10px;vertical-align:2px}
+.ctl{display:none}.touch body[data-s=play] .ctl{display:block}
+.rb{position:fixed;border-radius:50%;background:#0d0f0f52;border:1.5px solid #f2f0ea80;display:none;place-items:center}.rb svg{width:46%;height:46%;pointer-events:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fire{width:92px;height:92px;right:calc(30px + var(--sr));bottom:calc(66px + var(--sb));background:#f2f0ea2e}#fire.on{background:#f2f0ea80}body[data-i=bar] #fire,body[data-i=pistol] #fire{display:grid}
+#aim{width:64px;height:64px;right:calc(134px + var(--sr));bottom:calc(44px + var(--sb))}#rel{width:54px;height:54px;right:calc(40px + var(--sr));bottom:calc(172px + var(--sb))}body[data-i=pistol] #aim,body[data-i=pistol] #rel{display:grid}
+#swp{width:54px;height:54px;right:calc(118px + var(--sr));bottom:calc(126px + var(--sb))}body[data-p="1"] #swp{display:grid}#tor{display:grid;width:50px;height:50px;left:calc(22px + var(--sl));bottom:calc(22px + var(--sb))}
+#stick{position:fixed;width:124px;height:124px;margin:-62px;border-radius:50%;border:1.5px solid #f2f0ea66;pointer-events:none}#stick i{position:absolute;left:35px;top:35px;width:54px;height:54px;border-radius:50%;background:#f2f0ea59}
+#pz{position:fixed;right:calc(14px + var(--sr));top:calc(4px + var(--st));width:56px;height:56px;touch-action:manipulation;display:none;z-index:3}body[data-s=play] #pz{display:grid;place-items:center}#pz::before{content:"";width:16px;height:18px;border:solid var(--ink);border-width:0 5px;filter:drop-shadow(0 1px 2px #000)}
+.ui{position:fixed;inset:0;z-index:4;display:none;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--st)) calc(26px + var(--sr)) calc(22px + var(--sb)) calc(26px + var(--sl))}
+body:not([data-s]) #menu,body[data-s=menu] #menu,body[data-s=pause] #pause,body[data-s=dead] #dead,body[data-s=end] #end{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:12px}
+#menu{background:linear-gradient(90deg,#0b0d0dd0,#0b0d0d55 50%,#0b0d0d00),linear-gradient(0deg,#0b0d0dc0,#0b0d0d00 60%)}#pause{background:#0b0d0dd9}#dead,#end{background:#0b0d0dc7;animation:fd 1.4s}@keyframes fd{0%{opacity:0}}
+h1{margin:0;font-size:clamp(40px,12.5vmin,88px);line-height:.95;font-weight:800;letter-spacing:-.02em;text-wrap:balance}h2{margin:0;font-size:clamp(30px,9vmin,54px);line-height:1;font-weight:800}p{margin:0;max-width:46ch;color:#e6e3dbd9}
+.go{min-height:52px;padding:0 26px;background:var(--ink);color:#101212;font-weight:700;font-size:17px;border-radius:3px}.go:disabled{background:#f2f0ea40;color:var(--ink)}.alt{min-height:48px;padding:0 6px;text-decoration:underline;text-underline-offset:5px}
+#ld{width:min(320px,70vw)}#ld>div{height:3px;background:#f2f0ea33}#bar{height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}
+.set{display:grid;gap:8px;width:min(430px,100%)}.set label{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.set input[type=range]{width:55%;accent-color:var(--ink);touch-action:pan-x}.set input[type=checkbox]{width:24px;height:24px;accent-color:var(--ink)}select{font:inherit;color:var(--ink);background:#1b1e1e;border:1px solid #f2f0ea66;border-radius:3px;padding:8px 10px}
+.row{display:flex;gap:20px;align-items:center;flex-wrap:wrap}small{font-size:13px;opacity:.75}
+#photo{position:fixed;inset:0;z-index:3;display:grid;grid-template-rows:1fr auto;place-items:center;gap:12px;background:#0b0d0d00;transition:background .4s;padding:calc(18px + var(--st)) 20px calc(20px + var(--sb));perspective:1200px;touch-action:manipulation}#photo.in{background:#0b0d0db8}
+#ph{position:relative;height:min(68vh,96vw);aspect-ratio:760/964;transform:translateY(110vh) rotate(8deg);transition:transform .7s cubic-bezier(.2,.8,.2,1);transform-style:preserve-3d;touch-action:manipulation}#photo.in #ph{transform:rotate(-2.5deg)}#photo.in.flip #ph{transform:rotate(1.5deg) rotateY(180deg)}#ph img{position:absolute;inset:0;width:100%;height:100%;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 14px 50px #000a;filter:brightness(.86) sepia(.12)}#ph img+img{transform:rotateY(180deg)}
+#phn{opacity:0;transition:opacity .4s .5s;touch-action:manipulation}#photo.in #phn{opacity:1}
+#msg{position:fixed;inset:0;z-index:9;background:#0b0d0df2;display:grid;place-content:center;justify-items:start;gap:16px;padding:32px}
+.k{display:none}html:not(.touch) .k{display:block}html:not(.touch) .t{display:none}
+@media(max-height:430px){.ui{gap:8px!important}.set{gap:0;grid-template-columns:1fr 1fr;column-gap:40px;width:min(780px,100%)}#sub{font-size:16px;bottom:calc(20px + var(--sb))}#act{top:58%}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="pad"><div class="ctl">
+<button class="rb" id="fire" aria-label="Атака"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="6"/></svg></button>
+<button class="rb" id="aim" aria-label="Прицел"><svg viewBox="0 0 24 24"><path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></button>
+<button class="rb" id="rel" aria-label="Перезарядка"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/></svg></button>
+<button class="rb" id="swp" aria-label="Сменить оружие"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></svg></button>
+<button class="rb" id="tor" aria-label="Фонарик"><svg viewBox="0 0 24 24"><path d="M9 10h6v10H9zM7 5h10l-2 5H9zM12 14v2"/></svg></button>
+<div id="stick" hidden><i></i></div></div></div>
+<div class="hud"><div id="hpw"><div id="hpb"></div></div><div id="goal"></div><div id="save">Сохранено</div><div id="ammo"><b id="am">8</b> <span>/ <span id="rs">0</span></span></div><div id="x"></div><div id="hit"></div><div id="sub" aria-live="polite"></div></div>
+<button id="act" hidden><span id="actl"></span></button><button id="pz" aria-label="Пауза"></button>
+<div id="photo" hidden><div id="ph"><img src="tex/photo_f.webp" alt="Снимок женщины с пионами"><img src="tex/photo_b.webp" alt="Оборот снимка, читается только слово «Найдите»"></div><button class="go" id="phn">Перевернуть</button></div>
+<section class="ui" id="menu"><h1>Последний борт</h1><p>Глава 1. Квартира</p>
+<p class="t"><small>Левый палец: ходьба, до упора вверх: бег. Правый: обзор. Со звуком лучше.</small></p><p class="k"><small>WASD, мышь, E: действие, F: фонарик, Q: оружие, R: перезарядка.</small></p>
+<div id="ld"><div><div id="bar"></div></div><small>Загрузка <span id="pct">0%</span></small></div>
+<div class="row"><button class="go" id="go" disabled>Загрузка</button><button class="alt" id="new" hidden>Начать заново</button><button class="alt" id="opt" hidden>Настройки</button><small id="tier"></small></div><small>Карта: © участники OpenStreetMap. Мебель и часть материалов: Poly Haven, CC0.</small></section>
+<section class="ui" id="pause"><h2 id="ph2">Пауза</h2><div class="set" id="set"><label>Чувствительность<input type="range" id="sens" min=".4" max="2.2" step=".05"></label><label>Автоогонь из пистолета<input type="checkbox" id="auto"></label><label>Голос в рации<input type="checkbox" id="voi"></label><label>Графика<select id="gq"><option value="auto">Авто</option><option value="ultra">Ультра</option><option value="high">Высокая</option><option value="light">Облегчённая</option></select></label><button class="alt" id="rl" hidden>Перезагрузить, чтобы применить</button></div>
+<div class="row"><button class="go" id="res">Готово</button><button class="alt" id="quit">Начать главу заново</button></div></section>
+<section class="ui" id="dead"><h2>Вы погибли</h2><button class="go" id="again">С последнего сохранения</button></section>
+<section class="ui" id="end"><h2>Глава 1 пройдена</h2><p id="stat"></p><p>Дальше: глава 2, «Дворы».</p><button class="go" id="re">Сыграть ещё раз</button></section>
+<div id="msg" hidden><p></p><button class="go" onclick="location.reload()">Перезапустить</button></div>
+<script type="module" src="./js/main.js"></script><script>if('serviceWorker'in navigator)addEventListener('load',()=>{const n=navigator.serviceWorker,had=n.controller&&/\/bort\//.test(n.controller.scriptURL);n.register('./sw.js').then(r=>r.update()).catch(()=>{});let d=0;n.addEventListener('controllerchange',()=>{if(had&&!d++&&(!document.body.dataset.s||document.body.dataset.s==='menu'))location.reload()})})</script>
+</body></html>
