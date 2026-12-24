@@ -31,7 +31,7 @@ async function boot(){
   $('pct').textContent='сборка сцены';await new Promise(f=>setTimeout(f,30));
   reset();view(0);shadow();cull();
   const z=[0,1,2,3].map(k=>horde.spawn(P.x+Math.sin(P.yaw)*-8+k*.6,P.z-Math.cos(P.yaw)*8,{kind:k}));if(r.compileAsync)await r.compileAsync(scene,cam).catch(()=>{});post.render(scene,cam);z.forEach(a=>horde.free(a));
-  ls.set('boot',0);G.state='menu';document.body.dataset.s='menu';$('go').disabled=false;$('go').textContent='Выйти на дежурство';$('ld').hidden=true;$('tier').textContent=tier==='eco'?'Облегчённый режим':'Высокое качество';
+  ls.set('boot',0);G.state='menu';document.body.dataset.s='menu';$('go').disabled=false;$('opt').hidden=false;$('go').textContent='Выйти на дежурство';$('ld').hidden=true;$('tier').textContent=tier==='eco'?'Облегчённый режим':'Высокое качество';
   let t0=performance.now();const loop=t=>{requestAnimationFrame(loop);const dt=Math.min(.05,(t-t0)/1000);const raw=t-t0;t0=t;if(document.hidden)return;frame(dt,raw)};requestAnimationFrame(loop);
 }
 function makeGrass(){ // blades follow the player, only on lawns
@@ -50,7 +50,8 @@ function drop(x,z){const o=crates.find(c=>!c.visible);if(!o)return;o.position.se
 function reset(){Object.assign(P,{x:-163,z:-143,yaw:3.3,pitch:0,cy:3.3,cp:0,vx:0,vz:0,hp:100,ammo:30,res:150,ads:false,fire:false,hurt:0,hurtT:9,dead:0,kills:0,heads:0,shots:0});Object.assign(G,{wave:0,left:0,rest:3.5,spawnT:0,t:0,score:0});horde.clear();fx.reset();crates.forEach(c=>c.visible=false);gun.rl=0;gun.la.position.set(0,0,0);gun.la.rotation.set(0,0,0);gun.mag.position.set(0,0,0);gun.mag.rotation.set(0,0,0);post.u.uDead.value=0;$('aim').classList.remove('on');hud()}
 function start(){snd.start();reset();G.state='play';document.body.dataset.s='play';resume()}
 function resume(){G.state='play';document.body.dataset.s='play';if(!touch)$('c').requestPointerLock?.()?.catch?.(()=>{});inp.lx=inp.ly=0}
-function pause(){if(G.state!=='play')return;G.state='pause';document.body.dataset.s='pause';release();document.exitPointerLock?.()}
+function pause(){if(G.state!=='play')return;G.state='pause';document.body.dataset.s='pause';$('ph').textContent='Пауза';$('res').textContent='Продолжить';$('quit').hidden=false;release();document.exitPointerLock?.()}
+function settings(on){document.body.dataset.s=on?'pause':'menu';$('ph').textContent='Настройки';$('res').textContent='Готово';$('quit').hidden=true}
 function release(){P.fire=false;inp.mx=inp.my=0;inp.sprint=false;ids.clear();$('stick').hidden=true;$('fire').classList.remove('on')}
 function say(t,s){const e=$('say');e.innerHTML='';const b=document.createElement('b');b.textContent=t;e.append(b);if(s){const i=document.createElement('span');i.textContent=s;e.append(i)}e.classList.remove('an');void e.offsetWidth;e.classList.add('an')}
 function hud(){$('am').textContent=P.ammo;$('rs').textContent=P.res;$('wv').textContent='Волна '+Math.max(1,G.wave);$('kl').textContent=P.kills;$('hpb').style.transform=`scaleX(${Math.max(0,P.hp)/100})`;$('hpb').style.background=P.hp<35?'#ff4a32':'#f2f0ea'}
@@ -140,12 +141,12 @@ function bindTouch(){const el=$('pad');const R=62;
   el.addEventListener('pointermove',e=>{const i=ids.get(e.pointerId);if(!i)return;const list=e.getCoalescedEvents?.().slice(-1)[0]||e;if(i.k==='m'){let dx=e.clientX-i.ox,dy=e.clientY-i.oy;const l=Math.hypot(dx,dy);inp.sprint=dy<-R*1.25&&Math.abs(dx)<-dy*.8;const c=Math.min(1,R/(l||1));dx*=c;dy*=c;inp.mx=dx/R;inp.my=-dy/R;if(l<9)inp.mx=inp.my=0;$('stick').firstElementChild.style.transform=`translate(${dx}px,${dy}px)`;$('stick').classList.toggle('run',inp.sprint)}
     else{const dx=list.clientX-i.x,dy=list.clientY-i.y,sp=Math.hypot(dx,dy),ac=1+Math.min(1.1,sp*.035);inp.lx+=dx*ac;inp.ly+=dy*ac;i.x=list.clientX;i.y=list.clientY}});
   const up=e=>{const i=ids.get(e.pointerId);if(!i)return;ids.delete(e.pointerId);if(i.k==='m'){inp.mx=inp.my=0;inp.sprint=false;$('stick').hidden=true}if(i.k==='f'){P.fire=false;$('fire').classList.remove('on')}};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
-  for(const t of['touchstart','touchmove','gesturestart','dblclick','contextmenu'])document.addEventListener(t,e=>{if(G.state==='play'&&!e.target.closest?.('.ui'))e.preventDefault()},{passive:false})}
+  for(const t of['touchstart','touchmove','gesturestart','dblclick','contextmenu'])document.addEventListener(t,e=>{if(G.state==='play'&&!e.target.closest?.('.ui,#pz'))e.preventDefault()},{passive:false})}
 function bindKeys(){addEventListener('keydown',e=>{if(e.code==='Escape')pause();if(G.state!=='play')return;inp.keys[e.code]=1;if(e.code==='KeyR')reload();if(e.code==='KeyP')pause();if(['Space','ArrowUp','ArrowDown','Tab'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>{delete inp.keys[e.code]});
   if(!touch){const c=$('pad');c.addEventListener('mousedown',e=>{if(G.state!=='play')return;if(document.pointerLockElement!==$('c'))$('c').requestPointerLock?.()?.catch?.(()=>{});if(e.button===0)P.fire=true;if(e.button===2)P.ads=true});addEventListener('mouseup',e=>{if(e.button===0)P.fire=false;if(e.button===2)P.ads=false});addEventListener('contextmenu',e=>e.preventDefault());
     $('c').addEventListener('mousedown',e=>{if(e.button===0)P.fire=true;if(e.button===2)P.ads=true});addEventListener('mousemove',e=>{if(G.state==='play'&&(document.pointerLockElement||e.buttons)){inp.lx+=e.movementX;inp.ly+=e.movementY}});document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&G.state==='play'&&!P.dead)pause()})}}
 document.documentElement.classList.toggle('touch',touch);
-$('go').onclick=start;$('again').onclick=start;$('res').onclick=()=>{snd.start();resume()};$('pz').onclick=pause;$('quit').onclick=start;$('rl').onclick=()=>location.reload();
+$('go').onclick=start;$('again').onclick=start;$('res').onclick=()=>{if(G.state==='menu'){settings(false);return}snd.start();resume()};$('pz').onclick=pause;$('pz').addEventListener('pointerup',e=>{e.preventDefault();pause()});$('opt').onclick=()=>settings(true);$('quit').onclick=start;$('rl').onclick=()=>location.reload();
 const sens=$('sens');sens.value=S.sens;sens.oninput=()=>{S.sens=+sens.value;ls.set('sens',S.sens)};const au=$('auto');au.checked=S.auto;au.onchange=()=>{S.auto=au.checked;ls.set('auto',S.auto)};const qs=$('qual');qs.value=mode;qs.onchange=()=>{ls.set('q',qs.value);ls.set('boot',0);$('qnote').hidden=false};
 addEventListener('resize',()=>{if(post)size()});addEventListener('orientationchange',()=>setTimeout(()=>post&&size(),250));document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();ls.set('boot',0);snd.c?.suspend?.()}else snd.c?.resume?.()});addEventListener('pagehide',()=>ls.set('boot',0));
 bindTouch();bindKeys();

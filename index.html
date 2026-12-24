@@ -41,7 +41,7 @@ body[data-s=play] .hud{opacity:1}
 #aim{width:64px;height:64px;right:calc(134px + var(--sr));bottom:calc(44px + var(--sb))}#aim.on{background:#f2f0ea;color:#111}
 #rel{width:56px;height:56px;right:calc(38px + var(--sr));bottom:calc(174px + var(--sb))}
 #stick{position:fixed;width:124px;height:124px;margin:-62px;border-radius:50%;border:1.5px solid #f2f0ea66;pointer-events:none}#stick i{position:absolute;left:35px;top:35px;width:54px;height:54px;border-radius:50%;background:#f2f0ea59}#stick.run{border-color:var(--ink)}
-#pz{position:fixed;right:calc(14px + var(--sr));top:calc(8px + var(--st));width:44px;height:44px;display:none;z-index:3}body[data-s=play] #pz{display:grid;place-items:center}#pz::before{content:"";width:16px;height:18px;border:solid var(--ink);border-width:0 5px;filter:drop-shadow(0 1px 2px #000)}
+#pz{position:fixed;right:calc(14px + var(--sr));top:calc(4px + var(--st));width:56px;height:56px;touch-action:manipulation;display:none;z-index:3}body[data-s=play] #pz{display:grid;place-items:center}#pz::before{content:"";width:16px;height:18px;border:solid var(--ink);border-width:0 5px;filter:drop-shadow(0 1px 2px #000)}
 .ui{position:fixed;inset:0;z-index:4;display:none;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--st)) calc(26px + var(--sr)) calc(22px + var(--sb)) calc(26px + var(--sl))}
 body:not([data-s]) #menu,body[data-s=menu] #menu,body[data-s=pause] #pause,body[data-s=over] #over{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:12px}
 #menu{background:linear-gradient(90deg,#0b0d0dd9,#0b0d0d66 55%,#0b0d0d00),linear-gradient(0deg,#0b0d0dcc,#0b0d0d00 60%)}
@@ -72,11 +72,11 @@ p{margin:0;max-width:44ch;color:#e6e3dbd9}
 <section class="ui" id="menu"><h1>Энка</h1><p>Запись нагрудной камеры. Район оцеплен, внутри заражённые. Держитесь, сколько сможете.</p>
 <p class="t"><small>Левый палец: ходьба, до упора вверх: бег. Правый: прицеливание. Включите звук.</small></p><p class="k"><small>WASD: ходьба, Shift: бег, мышь: прицел и огонь, R: перезарядка, Esc: пауза.</small></p>
 <div id="ld"><div><div id="bar"></div></div><small>Загрузка района <span id="pct">0%</span></small></div>
-<div class="row"><button class="go" id="go" disabled>Загрузка</button><small id="tier"></small></div><small class="cr">Планировка: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a>, ODbL</small></section>
-<section class="ui" id="pause"><h2>Пауза</h2><div class="set"><label>Чувствительность<input type="range" id="sens" min=".4" max="2.2" step=".05"></label><label class="t">Автоогонь по цели<input type="checkbox" id="auto"></label><label>Графика<select id="qual"><option value="auto">Авто</option><option value="high">Высокая</option><option value="eco">Облегчённая</option></select></label><small id="qnote" hidden>Графика сменится после перезагрузки. <button class="alt" id="rl">Перезагрузить</button></small></div>
+<div class="row"><button class="go" id="go" disabled>Загрузка</button><button class="alt" id="opt" hidden>Настройки</button><small id="tier"></small></div><small class="cr">Планировка: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a>, ODbL</small></section>
+<section class="ui" id="pause"><h2 id="ph">Пауза</h2><div class="set"><label>Чувствительность<input type="range" id="sens" min=".4" max="2.2" step=".05"></label><label class="t">Автоогонь по цели<input type="checkbox" id="auto"></label><label>Графика<select id="qual"><option value="auto">Авто</option><option value="high">Высокая</option><option value="eco">Облегчённая</option></select></label><small id="qnote" hidden>Графика сменится после перезагрузки. <button class="alt" id="rl">Перезагрузить</button></small></div>
 <div class="row"><button class="go" id="res">Продолжить</button><button class="alt" id="quit">Начать заново</button></div></section>
 <section class="ui" id="over"><h2>Запись прервана</h2><p id="ov"></p><button class="go" id="again">Ещё раз</button></section>
 <div id="msg" hidden><p></p><button class="go" onclick="location.reload()">Перезапустить</button></div>
 <script type="module" src="./js/main.js"></script>
-<script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
+<script>if('serviceWorker'in navigator)addEventListener('load',()=>{const n=navigator.serviceWorker,had=n.controller;n.register('./sw.js').then(r=>r.update()).catch(()=>{});let d=0;n.addEventListener('controllerchange',()=>{if(had&&!d++&&(!document.body.dataset.s||document.body.dataset.s==='menu'))location.reload()})})</script>
 </body></html>
