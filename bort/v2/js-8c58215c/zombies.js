@@ -43,7 +43,7 @@ export class Horde{
     let kind=o.kind??0,i=this.pool.findIndex(p=>p.kind===kind),b=i>=0?this.pool.splice(i,1)[0]:this.make(kind);
     const run=o.run??false;
     Object.assign(b,{live:true,x,z,y:o.y??this.w.groundY(x,z,o.y??0),yaw:rnd(0,6.28),hp:o.hp??100,run,spd:o.spd??(run?rnd(3.1,4.1):rnd(.85,1.35)),ph:rnd(0,6),t:rnd(0,50),state:o.state||'walk',st:0,on:o.on||null,vx:0,vz:0,
-      lean:rnd(.10,.34),tilt:rnd(-.35,.35),limp:rnd(.0,.45),armA:rnd(.2,1.3),armB:rnd(.1,1.5),tw:rnd(-.2,.2),imp:[0,0,0,0],iv:[0,0,0,0],stag:0,reach:0,cd:0,lure:null,lh:0,hop:0,lp:0,back:0,bs2:0,path:null,pi:0,pk:undefined,end:null,onHop:null,tag:null,see:0,nudge:0,slope:0,dead:0,fall:0,grow:rnd(.95,1.04),hits:0,moan:rnd(1,6),legs:0});
+      lean:rnd(.10,.34),tilt:rnd(-.35,.35),limp:rnd(.0,.45),armA:rnd(.2,1.3),armB:rnd(.1,1.5),tw:rnd(-.2,.2),imp:[0,0,0,0],iv:[0,0,0,0],stag:0,reach:0,cd:0,lure:null,lh:0,hop:0,lp:0,back:0,bs2:0,path:null,pi:0,pk:undefined,end:null,onHop:null,tag:null,see:0,sx:undefined,sz:undefined,sc:0,dv:null,nudge:0,slope:0,dead:0,fall:0,grow:rnd(.95,1.04),hits:0,moan:rnd(1,6),legs:0});
     const t=rnd(.62,1.1);b.mat.userData.tint.value.set(t*rnd(.86,1.12),t*rnd(.9,1.06),t*rnd(.86,1.12));b.mat.userData.hit.value.forEach(h=>h.set(0,0,0,0));
     b.yaw=o.yaw??b.yaw;b.gx=b.gz=0;b.oy=0;b.sink=0;b.bx=b.bz=0;this.w.light(b.mat.userData.sh,x,b.y+1.1,z);b.m.visible=b.blob.visible=true;b.m.scale.setScalar(b.grow);b.m.rotation.set(0,b.yaw,0,'YXZ');this.list.push(b);return b;
   }
@@ -57,7 +57,7 @@ export class Horde{
   // how far a falling body can go before a wall
   free1(z,dx,dz){for(let s=.35;s<1.8;s+=.15)for(const w of[-.2,.2]){const x=z.x+dx*s-dz*w,q=z.z+dz*s+dx*w;if(this.w.solidAt(x,q,z.y+.35,1))return s-.1}return 1.85}
   // a bang: everyone near who is not already on the player goes to look
-  noise(x,z,r){for(const q of this.list){if(q.dead||q.state==='path')continue;const d=Math.hypot(q.x-x,q.z-z);if(d<r&&!(q.d<2.6&&q.state!=='idle')){q.lure={x:x+rnd(-.9,.9),z:z+rnd(-.9,.9),t:rnd(11,15)};q.state='walk';this.ev.push({k:'moan',z:q,d:q.d})}}}
+  noise(x,z,r){for(const q of this.list){if(q.dead||q.state==='path')continue;const d=Math.hypot(q.x-x,q.z-z);if(d<r&&!(q.d<2.6&&q.state!=='idle')){q.lure={x:x+rnd(-.9,.9),z:z+rnd(-.9,.9),t:rnd(17,21)};q.state='walk';this.ev.push({k:'moan',z:q,d:q.d})}}}
   alive(){let n=0;for(const z of this.list)if(!z.dead)n++;return n}
   // the stairwell as one line from the yard door to the third floor; walkers follow it when they cannot see the player
   s2p(s){const L=this.line,k=Math.max(0,Math.min(L.length-1.001,s)),i=k|0,f=k-i;return[L[i][0]+(L[i+1][0]-L[i][0])*f,L[i][1]+(L[i+1][1]-L[i][1])*f,L[i][2]+(L[i+1][2]-L[i][2])*f]}
@@ -72,12 +72,14 @@ export class Horde{
         const turn=(want,k)=>{let da=((want-z.yaw+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;z.yaw+=clamp(da,-dt*k,dt*k);return da};
         if(z.state==='leap'){const u=z.st;if(u<.20){z.gx=z.gz=0;turn(Math.atan2(dx,dz),14);z.lp=u/.2;z.lv=null}else if(u<.66){z.lv??=[dx/d,dz/d];const w=(u-.2)/.46;z.gx=z.lv[0]*7.6;z.gz=z.lv[1]*7.6;z.vx=z.gx;z.vz=z.gz;z.hop=Math.sin(w*Math.PI)*.5;z.lp=1;if(!z.did&&d<1.02){z.did=true;this.ev.push({k:'bite',z,d});z.st=.66}}else{z.hop=0;z.lp=Math.max(0,1-(u-.66)/.5);z.gx*=.8;z.gz*=.8;if(u>1.15){z.state='walk';z.cd=rnd(.9,1.6);z.back=rnd(.4,.9);z.bs2=rnd(-1.1,1.1)}}}
         if(z.state==='walk'){
-          const L=z.lure;if(L){L.t-=dt;const lx=L.x-z.x,lz=L.z-z.z,ld=Math.hypot(lx,lz);if(d<2.3&&z.on?.(z,d)||z.hits>(z.lh??0))z.lure=null;else if(L.t<0){z.lure=null;if(d>6||!z.on)z.state='idle'}else if(ld<.7){sp=0;v1.set(Math.sin(z.yaw+Math.sin(z.t*.8)*.02),0,Math.cos(z.yaw+Math.sin(z.t*.8)*.02))}else if(this.w.clearLine(z.x,z.y,z.z,L.x,z.y,L.z)||!this.nav?.dir('lure',z.x,z.z,v1))v1.set(lx,0,lz).normalize();z.lh=z.hits}
+          const L=z.lure;if(L){L.t-=dt;const lx=L.x-z.x,lz=L.z-z.z,ld=Math.hypot(lx,lz);if(d<1.5||z.hits>(z.lh??0))z.lure=null;else if(L.t<0){z.lure=null;if(d>6||!z.on)z.state='idle'}else if(ld<.7){sp=0;v1.set(Math.sin(z.yaw+Math.sin(z.t*.8)*.02),0,Math.cos(z.yaw+Math.sin(z.t*.8)*.02))}else if(this.w.clearLine(z.x,z.y,z.z,L.x,z.y,L.z)||!this.nav?.dir('lure',z.x,z.z,v1))v1.set(lx,0,lz).normalize();z.lh=z.hits}
           if(z.lure);else if(Math.abs(dy)<1.5&&d<9&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z)){v1.set(dx,0,dz).normalize();
             if(z.run){z.see=1;if(d>3.1&&d<11){const a=Math.sin(z.t*1.9+z.ph)*.75;v1.applyAxisAngle(UP,a)}if(d<3.5&&d>1.25&&z.cd<=0&&z.stag<=0){z.state='leap';z.st=0;z.did=false;this.ev.push({k:'scream',z,d})}if(z.back>0){z.back-=dt;v1.set(-dx,0,-dz).normalize().applyAxisAngle(UP,z.bs2)}}}
           else if(this.nav){if(!this.nav.dir('p',z.x,z.z,v1))v1.set(dx,0,dz).normalize()}
           else{const a=this.near(z.x,z.y,z.z),b=this.near(p.x,p.gy,p.z),q=this.s2p(a+Math.sign(b-a)*.55);v1.set(q[0]-z.x,0,q[2]-z.z);if(v1.lengthSq()<1e-4)v1.set(dx,0,dz);v1.normalize()}
           for(const o of this.list)if(o!==z&&!o.dead&&Math.abs(o.y-z.y)<1){const ax=z.x-o.x,az=z.z-o.z,l=Math.hypot(ax,az);if(l<.6&&l>1e-3){const k=(.6-l)*1.4;v1.x+=ax/l*k;v1.z+=az/l*k}}
+          // caught on something: step aside for a moment
+          if((z.sc=(z.sc||0)-dt)<0){z.sc=.9;if(sp>.3&&d>1.5&&!(z.lure&&Math.hypot(z.lure.x-z.x,z.lure.z-z.z)<.9)&&Math.hypot(z.x-(z.sx??1e9),z.z-(z.sz??1e9))<.22)z.dv=[rnd(.9,1.9)*(Math.random()<.5?-1:1),.8];z.sx=z.x;z.sz=z.z}if(z.dv){v1.applyAxisAngle(UP,z.dv[0]);if((z.dv[1]-=dt)<0)z.dv=null}
           const da=turn(Math.atan2(v1.x,v1.z),z.run?7:4);sp*=clamp(1.15-Math.abs(da)*.55,.25,1)*(z.stag>0?.12:1);if(!z.lure&&d<.95&&!(z.back>0))sp=0;
           z.gx=Math.sin(z.yaw)*sp;z.gz=Math.cos(z.yaw)*sp;if(!z.lure&&d<1.3&&z.cd<=0&&z.stag<=0){z.state='hit';z.st=0;z.did=false;this.ev.push({k:'swipe',z,d})}
         }else if(z.state==='hit'){z.gx*=.9;z.gz*=.9;turn(Math.atan2(dx,dz),5);if(z.st>.46&&!z.did){z.did=true;if(d<1.55&&z.stag<=0)this.ev.push({k:'bite',z,d})}if(z.st>1){z.state='walk';z.cd=rnd(.3,.8)}}

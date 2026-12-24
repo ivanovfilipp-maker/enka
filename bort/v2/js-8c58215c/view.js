@@ -18,7 +18,7 @@ export class View{
     this.prop=prop;this.held={};this.hands=[new Hand(),new Hand(true)];this.tg=new THREE.Group();this.cam.add(this.tg);for(const h of this.hands){h.g.visible=false;this.tg.add(h.g)}
     this.R.visible=this.L.visible=false}
   // where the hands sit on each item, in the item's own frame (x left, y up, z forward)
-  grip(){this.hl.place([-.026,-.004,-.012],[.05,.30,-.95],[.96,.10,.12]).pose('tor');const p=this.item==='pistol';this.hr.place(p?[-.026,-.052,-.066]:[-.024,-.074,-.068],[0,.945,.33],[1,0,p?.12:.05]).pose(p?'pis':'bar')}
+  grip(){this.hl.place([-.024,-.008,-.012],[0, .765, .644],[.995, .1, .05]).pose('tor');this.lh.rotation.x=-.35;const p=this.item==='pistol';this.hr.place(p?[-.026,-.052,-.066]:[-.024,-.074,-.068],[0,.945,.33],[1,0,p?.12:.05]).pose(p?'pis':'bar')}
   equip(i){this.item=i;this.grip();this.up=0;this.R.visible=!!i;this.bar.visible=i==='bar';this.pis.visible=i==='pistol';this.rl=0;this.sw=0}
   // reach for a thing in the world, close the fingers on it, bring it up, then pocket it, keep holding it or wear it
   // o: n prop, src world object, left, pose, grip [p,S,N] in the item's frame, hold {p,r}, to 'pocket'|'equip'|'hold'|'drink', on, done
@@ -47,7 +47,10 @@ export class View{
     if(k.torch&&this.tk)k.torch(k)}
   // throw what the right hand holds
   toss(cb){if(this.ts)return;const it=this.held.toss??=this.prop('bottleG');this.tg.add(it);this.ts={t:0,it,cb};this.stow=1;this.hands[0].pose('jar')}
-  tossStep(dt){const s=this.ts,h=this.hands[0];s.t+=dt;const u=s.t/.62,[x,y,z,rx]=key([[0,.26,-.42,-.20,.4],[.34,.27,.02,-.16,1.25],[.50,.13,.03,-.50,-.5],[.66,-.02,-.16,-.52,-1.3],[1,-.06,-.52,-.30,-1.2]],Math.min(1,u));h.g.visible=true;const q=tq.setFromEuler(new E3(rx,.15,.1,'YXZ')),p=tv.set(x,y,z);const gm=this.bg??=new M4().compose(new V3(.056,.10,.010),palmQ(new V3(0,1,0),new V3(-1,0,.1)),ONE);tm.compose(p,q,ONE);s.it.visible=!s.cb?false:true;s.it.position.copy(p);s.it.quaternion.copy(q);tm.multiply(gm).decompose(p,q,tw);h.set(p,q);if(s.cb&&u>.50){const f=s.cb;s.cb=null;f();h.pose('open')}if(u>=1){h.g.visible=false;this.tg.remove(s.it);this.ts=null;this.stow=0}}
+  tossStep(dt){const s=this.ts,h=this.hands[0];s.t+=dt;const u=Math.min(1,s.t/.66),k=key([[0,.24,-.50,-.22, .0,.8,-.6, -.6,-.4,-.6],[.32,.27,.00,-.24, .10,1,.35, -.45,.2,-.9],[.52,.12,.05,-.52, -.05,.55,-.85, -.25,-.75,-.55],[.70,-.03,-.17,-.52, -.30,-.45,-.85, -.10,-.85,.40],[1,-.02,-.55,-.34, -.2,-.6,-.7, 0,-.8,.6]],u);
+    // finger direction and palm normal give the hand, the bottle sits in it
+    const F=tv.set(k[3],k[4],k[5]).normalize(),N=tw.set(k[6],k[7],k[8]).normalize(),S=new V3().crossVectors(F,N),q=palmQ(S,N,tq),p=new V3(k[0],k[1],k[2]);h.g.visible=true;h.set(p,q);
+    const gi=this.bg??=new M4().compose(new V3(.056,.10,.010),palmQ(new V3(0,1,0),new V3(-1,0,.1)),ONE).invert();tm.compose(p,q,ONE).multiply(gi).decompose(s.it.position,s.it.quaternion,tw);s.it.visible=!!s.cb;if(s.cb&&u>.52){const f=s.cb;s.cb=null;s.it.visible=false;f();h.pose('open')}if(u>=1){h.g.visible=false;this.tg.remove(s.it);this.ts=null;this.stow=0}}
   push(){this.ps=.001}
   pry(){this.py=.001}
   swing(){if(this.sw)return false;this.sw=.001;this.hitDone=false;this.alt=!this.alt;return true}
@@ -64,6 +67,6 @@ export class View{
     x+=Math.sin(b)*.010*am+Math.sin(t*.9)*.002*h;y+=-Math.abs(Math.cos(b))*.012*am+Math.sin(t*1.7)*.0024*(h+.1)-low*.28;z+=kz*.42;
     this.R.position.set(x+lx*-.004,y+ly*.003,z);this.R.rotation.set(rx+kp*.10*(h*.5+.5)+ly*.012*h-low*.5,ry+lx*.016*h,rz+kr*.05-lx*.02*h,'YXZ');
     this.sl=Math.max(0,this.sl-dt*13);const e=this.empty&&!this.rl?1:Math.sin(Math.min(1,this.sl)*Math.PI*.5);this.slide.position.z=-.030*e;
-    if(this.ps){this.ps+=dt/.7;if(this.ps>=1)this.ps=0}const pu=Math.sin(Math.PI*Math.min(1,this.ps||0))**1.5;const l=ss(0,1,this.lup);this.L.visible=l>.02;this.L.position.set(-.185+nar*.06+Math.sin(b+.6)*.008*am+lx*-.003-A*.03,-.125+pu*.05-(1-l)*.34+Math.abs(Math.sin(b))*.008*am+Math.sin(t*1.3+1)*.002-A*.03,-.40-pu*.20);this.L.rotation.set(-.02+ly*.012-pu*.25,-.07+lx*.014,.05-lx*.02,'YXZ');
+    if(this.ps){this.ps+=dt/.7;if(this.ps>=1)this.ps=0}const pu=Math.sin(Math.PI*Math.min(1,this.ps||0))**1.5;const l=ss(0,1,this.lup);this.L.visible=l>.02;this.L.position.set(-.195+nar*.06+Math.sin(b+.6)*.008*am+lx*-.003-A*.03,-.137+pu*.05-(1-l)*.34+Math.abs(Math.sin(b))*.008*am+Math.sin(t*1.3+1)*.002-A*.03,-.45-pu*.20);this.L.rotation.set(-.02+ly*.012-pu*.25,-.07+lx*.014,.05-lx*.02,'YXZ');
     this.hr.g.visible=this.ghost!==1;if(this.item){(this.item==='bar'?this.bar:this.pis).visible=this.ghost!==1}this.hl.g.visible=this.tor.visible=this.ghost!==2;if(this.tk)this.takeStep(dt);if(this.ts)this.tossStep(dt);return ev}
 }

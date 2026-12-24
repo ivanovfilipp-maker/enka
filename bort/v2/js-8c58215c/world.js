@@ -27,6 +27,8 @@ export const SHF=`uniform vec3 uSH[9];
 vec3 shE(vec3 n){return max(vec3(0.),.886227*uSH[0]+1.023328*(uSH[1]*n.y+uSH[2]*n.z+uSH[3]*n.x)+.858086*(uSH[4]*n.x*n.y+uSH[5]*n.y*n.z+uSH[7]*n.x*n.z)+uSH[6]*(.743125*n.z*n.z-.247708)+uSH[8]*.429043*(n.x*n.x-n.y*n.y));}`;
 export const newSH=()=>({value:Array.from({length:9},()=>new THREE.Vector3())});
 // kind: lm (light map), dyn (probe lit), leaf (probe + sun + sway)
+// one broken pixel would spread through the glow as a black square
+THREE.ShaderChunk.opaque_fragment+='\n{float q=dot(abs(gl_FragColor.rgb),vec3(1.));gl_FragColor.rgb=q<9000.?gl_FragColor.rgb:vec3(.02);}\n';
 export function patch(m,kind,o={}){
   m.onBeforeCompile=s=>{
     s.uniforms.uSH=o.sh;s.uniforms.uTime=uni.uTime;if(kind==='lm'){s.uniforms.uLM={value:o.lm};s.uniforms.uGain={value:o.gain}}
