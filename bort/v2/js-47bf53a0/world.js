@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import{MeshBVH,acceleratedRaycast}from'./three-mesh-bvh.js';
 THREE.Mesh.prototype.raycast=acceleratedRaycast;
-export const uni={uTime:{value:0},uNoise:{value:null}};
+export const uni={uTime:{value:0},uNoise:{value:null},uDS:{value:null},uDM:{value:new THREE.Matrix4()},uDK:{value:0}};
 const cache=new Map();
 export const url=u=>u+(window.HM?.[u]?'?h='+window.HM[u]:'');
 export async function bytes(u,prog){
@@ -31,10 +31,10 @@ export const newSH=()=>({value:Array.from({length:9},()=>new THREE.Vector3())});
 THREE.ShaderChunk.opaque_fragment+='\n{float q=dot(abs(gl_FragColor.rgb),vec3(1.));gl_FragColor.rgb=q<9000.?gl_FragColor.rgb:vec3(.02);}\n';
 export function patch(m,kind,o={}){
   m.onBeforeCompile=s=>{
-    s.uniforms.uSH=o.sh;s.uniforms.uTime=uni.uTime;if(kind==='lm'){s.uniforms.uLM={value:o.lm};s.uniforms.uGain={value:o.gain}}
+    s.uniforms.uSH=o.sh;s.uniforms.uTime=uni.uTime;if(kind==='lm'){s.uniforms.uLM={value:o.lm};s.uniforms.uGain={value:o.gain}}if(o.ds){s.uniforms.uDS=uni.uDS;s.uniforms.uDM=uni.uDM;s.uniforms.uDK=uni.uDK}
     if(o.uniforms)Object.assign(s.uniforms,o.uniforms);
-    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nattribute vec4 vc;varying vec3 vC;varying vec3 vWN;${kind==='lm'?'attribute vec2 lmuv;varying vec2 vL;':''}uniform float uTime;${o.vHead||''}`)
-      .replace('#include <begin_vertex>',`#include <begin_vertex>\nvC=vc.rgb*vc.rgb*4.;${kind==='lm'?'vL=lmuv;':''}
+    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nattribute vec4 vc;varying vec3 vC;varying vec3 vWN;${kind==='lm'?'attribute vec2 lmuv;varying vec2 vL;':''}${o.ds?'uniform mat4 uDM;varying vec3 vDS;':''}uniform float uTime;${o.vHead||''}`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>\nvC=vc.rgb*vc.rgb*4.;${kind==='lm'?'vL=lmuv;':''}${o.ds?'vDS=(uDM*modelMatrix*vec4(position,1.)).xyz;':''}
       ${kind==='leaf'?`{vec3 o=position;
         #ifdef USE_INSTANCING
         o=instanceMatrix[3].xyz;transformed.x+=sin(uTime*1.4+o.x*.5+o.z*.4)*.05*uv.y+sin(uTime*3.7+o.x*2.)*.018*uv.y;
@@ -44,13 +44,15 @@ export function patch(m,kind,o={}){
         }`:''}${o.vBody||''}`)
       .replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\nvWN=inverseTransformDirection(transformedNormal,viewMatrix);')
       .replace('#include <project_vertex>','#include <project_vertex>'+(o.near?'\ngl_Position.z=gl_Position.z*.02-.98*gl_Position.w;':''));
-    let f=s.fragmentShader.replace('#include <common>',`#include <common>\n${SHF}\nvarying vec3 vC,vWN;float gOcc;${kind==='lm'?'uniform sampler2D uLM;uniform float uGain;varying vec2 vL;':''}${o.fHead||''}`)
+    let f=s.fragmentShader.replace('#include <common>',`#include <common>\n${SHF}\nvarying vec3 vC,vWN;float gOcc;${kind==='lm'?'uniform sampler2D uLM;uniform float uGain;varying vec2 vL;':''}${o.ds?`uniform highp sampler2D uDS;uniform float uDK;varying vec3 vDS;
+// shadows of the living on the baked ground
+float dynS(vec3 n){if(uDK<.5||vDS.x<.01||vDS.y<.01||vDS.x>.99||vDS.y>.99||vDS.z>1.||dot(n,vec3(-.432,.638,.638))<.05)return 1.;float s=0.,a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;for(int i=0;i<${o.ds};i++){float r=sqrt((float(i)+.5)/${o.ds}.)*.0016,g=a+float(i)*2.4;s+=step(vDS.z-.0016,texture2D(uDS,vDS.xy+vec2(cos(g),sin(g))*r).r);}return s/${o.ds}.;}`:''}${o.fHead||''}`)
       .replace('#include <map_fragment>',`#include <map_fragment>\ndiffuseColor.rgb*=vC;${o.fMap||''}`)
       .replace('#include <normal_fragment_maps>',m.normalMap?`vec3 mapN;{vec2 q=texture2D(normalMap,vNormalMapUv).xy*2.-1.;mapN=vec3(q*${(o.ns??1).toFixed(2)},sqrt(max(.05,1.-dot(q,q))));}normal=normalize(tbn*mapN);`:'')
       .replace('#include <roughnessmap_fragment>',`float roughnessFactor=roughness${m.normalMap?'*texture2D(normalMap,vNormalMapUv).b':''};${o.fRough||''}`)
       .replace('#include <lights_fragment_maps>',`#if defined(RE_IndirectDiffuse)
         {vec3 wn=inverseTransformDirection(normal,viewMatrix),gn=normalize(vWN);
-        ${kind==='lm'?`vec3 e=texture2D(uLM,vL).rgb;e*=e*e;e*=uGain;vec3 a=shE(wn),b=shE(gn);float r=clamp((a.g+.004)/(b.g+.004),.45,1.7);irradiance=e*3.14159*r;gOcc=clamp(dot(e,vec3(.4))/(dot(b,vec3(.13))+.002),0.,1.)*${o.y?'.7':'.22'};`
+        ${kind==='lm'?`vec3 e=texture2D(uLM,vL).rgb;e*=e*e;e*=uGain;${o.ds?'{float l=dot(e,vec3(.333))*2.381;e*=mix(1.,mix(.74,.36,smoothstep(1.3,2.8,l)),1.-dynS(gn));}':''}vec3 a=shE(wn),b=shE(gn);float r=clamp((a.g+.004)/(b.g+.004),.45,1.7);irradiance=e*3.14159*r;gOcc=clamp(dot(e,vec3(.4))/(dot(b,vec3(.13))+.002),0.,1.)*${o.y?'.7':'.22'};`
           :`irradiance=shE(${kind==='leaf'?'vec3(wn.x*.4,abs(wn.y)*.6+.4,wn.z*.4)':'wn'})${kind==='leaf'?'*(.35+.65*vC.g)':''};gOcc=${(o.occ??1).toFixed(2)};`}}
         #endif
         #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
@@ -63,7 +65,7 @@ export function patch(m,kind,o={}){
         #endif`);
     s.fragmentShader=f};
   m.customProgramCacheKey=()=>'s'+kind+(m.normalMap?1:0)+(o.near?1:0)+(o.key||'');return m}
-const ROUGH={glassd:.1,leaf:.8,void:1},CUT=/leaves2|plants/,BL=/^(decals2?|e_decals|e_gdec|e_road2|e_joints|e_litter|e_marking|e_sandedge|e_fdec)$/,TWO=/^(linen|plaid|wool|leaf|plain|glassd|e_leaves2|e_plants|enamel|e_sheet.*)$/;
+const ROUGH={glassd:.1,leaf:.8,void:1},CUT=/leaves2|plants/,BL=/^(decals2?|e_decals|e_chalk|e_gdec|e_road2|e_joints|e_litter|e_marking|e_sandedge|e_fdec)$/,TWO=/^(linen|plaid|wool|leaf|plain|glassd|e_leaves2|e_plants|enamel|e_sheet.*)$/;
 export class World{
   constructor(scene,r,q){this.s=scene;this.r=r;this.q=q;this.T={};this.zones={};this.props={};this.env={}}
   geo(d,bin){const dv=new DataView(bin,d.o,d.v*28),n=d.v,P=new Float32Array(n*3),U=new Float32Array(n*2),N=new Int8Array(n*4),L=new Uint16Array(n*2),C=new Uint8Array(n*4);
@@ -72,6 +74,7 @@ export class World{
     const x=d.o+d.v*28;g.setIndex(new THREE.BufferAttribute(d.b?new Uint32Array(bin.slice(x,x+d.i*4)):new Uint16Array(bin.slice(x,x+d.i*2)),1));g.computeBoundingSphere();return g}
   async textures(names,prog){const big=/^(wall|paintT|white|parq|mosaic|conc|ktile|decals2?|ph_|e_grass2|e_leaves2|e_path|e_wall)/,li=[];
     for(const n of names)if(!this.T[n]&&!['glass','glassd','leaf','void'].includes(n)){this.T[n]={};const e=n.startsWith('e_');li.push([n,'d','tex/'+n+'_d.webp',{max:/^e_(leaves2|plants)/.test(n)?this.q.leaf:Math.min(this.q.tex,big.test(n)?2048:this.q.tex>=1024?(e?512:512):this.q.tex),aniso:big.test(n)?this.q.aniso:2}]);if(this.meta.n.includes(n))li.push([n,'n','tex/'+n+'_n.webp',{srgb:false,max:/^e_(leaves2|plants)/.test(n)?this.q.leaf/2:Math.max(256,this.q.tex/(big.test(n)?1:2)),aniso:2}])}
+    if(this.q.hd){this.hd??=json('data/hd.json').catch(()=>[]).then(l=>new Set(l));const H=await this.hd;for(const a of li){const n=a[0].slice(2);if(a[0].startsWith('e_')&&H.has(n)&&(a[1]==='d'||H.has(n+'_n')))a[2]=a[2].replace('tex/','tex/pc/');a[3].max=4096;a[3].aniso=16}}
     let k=0;const w=async()=>{while(k<li.length){const[n,c,u,o]=li[k++];this.T[n][c]=await tex(this.r,u,o,prog)}};await Promise.all([w(),w(),w(),w()])}
   mat(n,kind,o){const t=this.T[n]||{},m=new THREE.MeshStandardMaterial({map:t.d||null,normalMap:t.n||null,roughness:ROUGH[n]??(t.n?1:n.startsWith('e_glass')?.12:.85),metalness:/^steel$/.test(n)?.75:0,side:TWO.test(n)||CUT.test(n)||n==='conc'||n==='white'?THREE.DoubleSide:THREE.FrontSide,envMap:o.env||null,envMapIntensity:n==='glassd'?1.4:1});
     if(CUT.test(n)||/^ph_plant/.test(n)){m.alphaTest=.42;m.alphaToCoverage=!!this.q.msaa;m.side=THREE.DoubleSide}
@@ -80,7 +83,7 @@ export class World{
     if(n==='void')m.color.set(.012,.012,.012);m.name=n;return patch(m,kind,o)}
   async zone(z,prog){const dr=z==='Y'?'data/':this.dir,[j,b]=await Promise.all([json(`${dr}z${z}.json`),bytes(`${dr}z${z}.bin`,prog)]);const M=this.meta.lm[z]*.42;await this.textures(new Set(Object.values(j).flat().map(e=>e.m)),prog);
     const lm=await tex(this.r,`tex/lm_${z}.webp`,{srgb:false,mip:false,wrap:false,aniso:1,max:this.q.lm},prog),g=new THREE.Group(),sh=this.zoneSH(z),env=this.env[z];this.zones[z]=g;g.userData.solid=[];
-    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',m=new THREE.Mesh(this.geo(d,b),this.mat(d.m,kind,{lm,gain:M,sh,env,ns:1.2,y:/[YG]/.test(z),key:/[YG]/.test(z)?'y':''}));m.matrixAutoUpdate=false;m.receiveShadow=true;
+    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',m=new THREE.Mesh(this.geo(d,b),this.mat(d.m,kind,{lm,gain:M,sh,env,ns:1.2,ds:kind==='lm'&&this.q.fx&&/[YG]/.test(z)?(this.q.hd?10:5):0,y:/[YG]/.test(z),key:(/[YG]/.test(z)?'y':'')+(kind==='lm'&&this.q.fx&&/[YG]/.test(z)?'d':'')}));m.matrixAutoUpdate=false;m.receiveShadow=true;
         const tr=m.material.transparent;m.castShadow=this.bvh&&z!=='P'?!tr&&part!=='ivy'&&!/^e_(grass|glass)/.test(d.m):z==='Y'?part==='veg':!tr&&d.m!=='white';if(tr)m.renderOrder=d.m==='glass'?30:10;if((z!=='Y'||this.bvh)&&(part==='main'||this.bvh&&part==='cars')&&!tr&&!CUT.test(d.m)){m.geometry.boundsTree=new MeshBVH(m.geometry,{maxLeafTris:8});g.userData.solid.push(m)}g.add(m)}
     this.s.add(g);return g}
   zoneSH(z){const s=newSH(),l=this.probes.filter(p=>p.z===z);for(const p of l)p.sh.forEach((c,i)=>s.value[i].add(new THREE.Vector3(...c).multiplyScalar(1/l.length)));return s}
