@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Энка: бодикам</title>
+<meta name="description" content="Зомби-шутер от первого лица в стиле нагрудной камеры. Работает в браузере телефона.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/180.png">
+<link rel="icon" type="image/png" href="./icons/192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Энка">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d0d">
+<script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
+<style>
+:root{--ink:#f2f0ea;--red:#ff4a32;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0d0d;color:var(--ink);overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:500 16px/1.4 -apple-system,"Helvetica Neue",Roboto,Arial,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+#c,#pad{position:fixed;inset:0;width:100%;height:100%;display:block}
+#c{opacity:0;transition:opacity .8s}body[data-s] #c{opacity:1}
+.hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:0 1px 3px #000a}
+body[data-s=play] .hud{opacity:1}
+.mono{font:600 13px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+#cap{position:absolute;left:calc(18px + var(--sl));top:calc(12px + var(--st))}
+#cap i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:7px;animation:b 1.2s steps(2) infinite}@keyframes b{50%{opacity:.15}}
+#hpw{width:128px;height:4px;background:#0007;margin-top:8px}#hpb{height:100%;background:var(--ink);transform-origin:left}
+#inf{position:absolute;right:calc(74px + var(--sr));top:calc(12px + var(--st));text-align:right}
+#ammo{position:absolute;right:calc(22px + var(--sr));bottom:calc(14px + var(--sb));font:700 32px/1 ui-monospace,Menlo,Consolas,monospace}#ammo span{font-size:16px;opacity:.75}
+.touch #ammo{right:auto;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--sb));font-size:26px}
+#x{position:absolute;left:0;top:0;width:0;height:0}#x::before{content:"";position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
+#hit{position:absolute;left:-13px;top:-13px;width:26px;height:26px;opacity:0;background:linear-gradient(45deg,#0000 calc(50% - 1px),currentColor 0 calc(50% + 1px),#0000 0),linear-gradient(-45deg,#0000 calc(50% - 1px),currentColor 0 calc(50% + 1px),#0000 0);-webkit-mask:radial-gradient(circle,#0000 6px,#000 7px);mask:radial-gradient(circle,#0000 6px,#000 7px)}
+#hit.k{color:var(--red)}#hit.h{color:#ffd24a}#hit.an{animation:h .26s}@keyframes h{0%{opacity:1;transform:scale(1.25)}100%{opacity:0}}
+#say{position:absolute;left:0;right:0;top:19%;text-align:center;opacity:0;padding:0 20px}#say b{display:block;font-size:clamp(28px,6vmin,46px);line-height:1.05;font-weight:800}#say span{display:block;margin-top:6px}#say.an{animation:s 3.4s}@keyframes s{8%,72%{opacity:1}100%{opacity:0}}
+.ctl{display:none}.touch body[data-s=play] .ctl{display:block}
+.rb{position:fixed;border-radius:50%;background:#0d0f0f52;border:1.5px solid #f2f0ea80;display:grid;place-items:center;font-size:13px;font-weight:600}
+.rb svg{width:46%;height:46%;pointer-events:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fire{width:92px;height:92px;right:calc(30px + var(--sr));bottom:calc(66px + var(--sb));background:#ff4a3240;border-color:#ff8a78}#fire.on{background:#ff4a3299}
+#aim{width:64px;height:64px;right:calc(134px + var(--sr));bottom:calc(44px + var(--sb))}#aim.on{background:#f2f0ea;color:#111}
+#rel{width:56px;height:56px;right:calc(38px + var(--sr));bottom:calc(174px + var(--sb))}
+#stick{position:fixed;width:124px;height:124px;margin:-62px;border-radius:50%;border:1.5px solid #f2f0ea66;pointer-events:none}#stick i{position:absolute;left:35px;top:35px;width:54px;height:54px;border-radius:50%;background:#f2f0ea59}#stick.run{border-color:var(--ink)}
+#pz{position:fixed;right:calc(14px + var(--sr));top:calc(8px + var(--st));width:44px;height:44px;display:none;z-index:3}body[data-s=play] #pz{display:grid;place-items:center}#pz::before{content:"";width:16px;height:18px;border:solid var(--ink);border-width:0 5px;filter:drop-shadow(0 1px 2px #000)}
+.ui{position:fixed;inset:0;z-index:4;display:none;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--st)) calc(26px + var(--sr)) calc(22px + var(--sb)) calc(26px + var(--sl))}
+body:not([data-s]) #menu,body[data-s=menu] #menu,body[data-s=pause] #pause,body[data-s=over] #over{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:12px}
+#menu{background:linear-gradient(90deg,#0b0d0dd9,#0b0d0d66 55%,#0b0d0d00),linear-gradient(0deg,#0b0d0dcc,#0b0d0d00 60%)}
+body:not([data-s]) #menu{background:linear-gradient(90deg,#0b0d0de0,#0b0d0d55 60%,#0b0d0d22),url(tex/poster.webp) center/cover #0b0d0d}
+#pause,#over{background:#0b0d0dd1}
+h1{margin:0;font-size:clamp(44px,13vmin,92px);line-height:.95;font-weight:800;letter-spacing:-.02em}h2{margin:0;font-size:clamp(32px,9vmin,56px);line-height:1;font-weight:800}
+p{margin:0;max-width:44ch;color:#e6e3dbd9}
+.go{min-height:52px;padding:0 26px;background:var(--ink);color:#101212;font-weight:700;font-size:17px;border-radius:3px}.go:disabled{background:#f2f0ea40;color:#f2f0ea}.alt{min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:4px}
+#ld{width:min(320px,70vw)}#ld>div{height:3px;background:#f2f0ea33}#bar{height:100%;background:var(--ink);transform:scaleX(0);transform-origin:left}
+.set{display:grid;gap:10px;width:min(420px,100%)}.set label{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px}.set input[type=range]{width:55%;accent-color:var(--ink);touch-action:pan-x}.set input[type=checkbox]{width:26px;height:26px;accent-color:var(--ink)}.set select{font:inherit;font-size:16px;background:#1a1d1d;color:inherit;border:1px solid #f2f0ea55;border-radius:3px;min-height:40px;padding:0 8px}
+.row{display:flex;gap:22px;align-items:center;flex-wrap:wrap}small{font-size:13px;opacity:.75}
+.cr{opacity:.6}.cr a{color:inherit}.k{display:none}html:not(.touch) .k{display:block}html:not(.touch) .t{display:none}
+#msg{position:fixed;inset:0;z-index:9;background:#0b0d0df2;display:grid;place-content:center;justify-items:start;gap:16px;padding:32px}
+@media(max-height:430px){#menu p{font-size:15px}.ui{gap:8px!important}.set{gap:0}}
+@media(prefers-reduced-motion:reduce){#cap i{animation:none}}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="pad"><div class="ctl">
+<button class="rb" id="fire" aria-label="Огонь"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button>
+<button class="rb" id="aim" aria-label="Прицел"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="13" rx="4"/><circle cx="12" cy="11.500" r="1.200" fill="currentColor"/><path d="M8 21h8"/></svg></button>
+<button class="rb" id="rel" aria-label="Перезарядка"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/></svg></button>
+<div id="stick" hidden><i></i></div></div></div>
+<div class="hud"><div id="cap" class="mono"><div><i></i>REC <span id="clock"></span></div><div>КАМЕРА 07 · ЭНКА</div><div id="hpw"><div id="hpb"></div></div></div>
+<div id="inf" class="mono"><div id="wv">Волна 1</div><div>убито <span id="kl">0</span></div></div>
+<div id="ammo"><b id="am">30</b> <span>/ <span id="rs">150</span></span></div><div id="x"><div id="hit"></div></div><div id="say"></div></div>
+<button id="pz" aria-label="Пауза"></button>
+<section class="ui" id="menu"><h1>Энка</h1><p>Запись нагрудной камеры. Район оцеплен, внутри заражённые. Держитесь, сколько сможете.</p>
+<p class="t"><small>Левый палец: ходьба, до упора вверх: бег. Правый: прицеливание. Включите звук.</small></p><p class="k"><small>WASD: ходьба, Shift: бег, мышь: прицел и огонь, R: перезарядка, Esc: пауза.</small></p>
+<div id="ld"><div><div id="bar"></div></div><small>Загрузка района <span id="pct">0%</span></small></div>
+<div class="row"><button class="go" id="go" disabled>Загрузка</button><small id="tier"></small></div><small class="cr">Планировка: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">участники OpenStreetMap</a>, ODbL</small></section>
+<section class="ui" id="pause"><h2>Пауза</h2><div class="set"><label>Чувствительность<input type="range" id="sens" min=".4" max="2.2" step=".05"></label><label class="t">Автоогонь по цели<input type="checkbox" id="auto"></label><label>Графика<select id="qual"><option value="auto">Авто</option><option value="high">Высокая</option><option value="eco">Облегчённая</option></select></label><small id="qnote" hidden>Графика сменится после перезагрузки. <button class="alt" id="rl">Перезагрузить</button></small></div>
+<div class="row"><button class="go" id="res">Продолжить</button><button class="alt" id="quit">Начать заново</button></div></section>
+<section class="ui" id="over"><h2>Запись прервана</h2><p id="ov"></p><button class="go" id="again">Ещё раз</button></section>
+<div id="msg" hidden><p></p><button class="go" onclick="location.reload()">Перезапустить</button></div>
+<script type="module" src="./js/main.js"></script>
+<script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
+</body></html>
