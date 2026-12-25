@@ -78,9 +78,10 @@ export class Horde{
         if(z.state==='leap'){const u=z.st;if(u<.20){z.gx=z.gz=0;turn(Math.atan2(dx,dz),14);z.lp=u/.2;z.lt2=.05*z.lp;z.lv=null}else if(u<.66){z.lv??=[dx/d,dz/d];const w=(u-.2)/.46;z.gx=z.lv[0]*7.6;z.gz=z.lv[1]*7.6;z.vx=z.gx;z.vz=z.gz;z.hop=Math.sin(w*Math.PI)*.34+Math.max(0,Math.min(1.5,p.gy-z.y))*Math.sin(Math.min(1,w*1.15)*Math.PI*.5);z.lp=1;z.lt2=.12+w*.62;if(!z.did&&d<1.02){z.did=true;this.ev.push({k:'bite',z,d});z.st=.66}}else{z.hop=0;z.lp=Math.max(0,1-(u-.66)/.4);z.lt2=.74+(u-.66)*.3;z.gx*=.8;z.gz*=.8;if(u>1.15){z.state='walk';z.cd=rnd(.9,1.6);z.back=rnd(.4,.9);z.bs2=rnd(-1.1,1.1)}}}
         if(z.state==='walk'){
           const L=z.lure;if(L){L.t-=dt;const lx=L.x-z.x,lz=L.z-z.z,ld=Math.hypot(lx,lz);if(d<1.5||z.hits>(z.lh??0))z.lure=null;else if(L.t<0){z.lure=null;if(d>6||!z.on)z.state='idle'}else if(ld<.7){sp=0;v1.set(Math.sin(z.yaw+Math.sin(z.t*.8)*.02),0,Math.cos(z.yaw+Math.sin(z.t*.8)*.02))}else if(this.w.clearLine(z.x,z.y,z.z,L.x,z.y,L.z)||!this.nav?.dir('lure',z.x,z.z,v1))v1.set(lx,0,lz).normalize();z.lh=z.hits}
-          if(z.lure);else if(Math.abs(dy)<1.5&&d<9&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z)){v1.set(dx,0,dz).normalize();
+          if(z.lure);else if(Math.abs(dy)<(this.way?.7:1.5)&&d<9&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z)){v1.set(dx,0,dz).normalize();
             if(z.run){z.see=1;if(d>3.1&&d<11){const a=Math.sin(z.t*1.9+z.ph)*.75;v1.applyAxisAngle(UP,a)}if(d<3.5&&d>1.25&&z.cd<=0&&z.stag<=0){z.state='leap';z.st=0;z.did=false;this.ev.push({k:'scream',z,d})}if(z.back>0){z.back-=dt;v1.set(-dx,0,-dz).normalize().applyAxisAngle(UP,z.bs2)}}}
           else if(this.nav){if(!this.nav.dir('p',z.x,z.z,v1))v1.set(dx,0,dz).normalize()}
+          else if(this.way?.dir(z.x,z.z,z.y,v1));
           else{const a=this.near(z.x,z.y,z.z),b=this.near(p.x,p.gy,p.z),q=this.s2p(a+Math.sign(b-a)*.55);v1.set(q[0]-z.x,0,q[2]-z.z);if(v1.lengthSq()<1e-4)v1.set(dx,0,dz);v1.normalize()}
           for(const o of this.list)if(o!==z&&!o.dead&&Math.abs(o.y-z.y)<1){const ax=z.x-o.x,az=z.z-o.z,l=Math.hypot(ax,az);if(l<.6&&l>1e-3){const k=(.6-l)*1.4;v1.x+=ax/l*k;v1.z+=az/l*k}}
           // caught on something: step aside for a moment

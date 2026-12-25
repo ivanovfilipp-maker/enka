@@ -32,7 +32,7 @@ THREE.ShaderChunk.opaque_fragment+='\n{float q=dot(abs(gl_FragColor.rgb),vec3(1.
 export function patch(m,kind,o={}){
   m.onBeforeCompile=s=>{
     s.uniforms.uSH=o.sh;s.uniforms.uTime=uni.uTime;if(kind==='lm'){s.uniforms.uLM={value:o.lm};s.uniforms.uGain={value:o.gain}}if(o.ds){s.uniforms.uDS=uni.uDS;s.uniforms.uDM=uni.uDM;s.uniforms.uDK=uni.uDK}
-    if(o.uniforms)Object.assign(s.uniforms,o.uniforms);
+    if(o.uniforms)Object.assign(s.uniforms,o.uniforms);if(o.hi)s.uniforms.uHi=o.hi;
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nattribute vec4 vc;varying vec3 vC;varying vec3 vWN;${kind==='lm'?'attribute vec2 lmuv;varying vec2 vL;':''}${o.ds?'uniform mat4 uDM;varying vec3 vDS;':''}uniform float uTime;${o.vHead||''}`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>\nvC=vc.rgb*vc.rgb*4.;${kind==='lm'?'vL=lmuv;':''}${o.ds?'vDS=(uDM*modelMatrix*vec4(position,1.)).xyz;':''}
       ${kind==='leaf'?`{vec3 o=position;
@@ -53,45 +53,51 @@ float dynS(vec3 n){if(uDK<.5||vDS.x<.01||vDS.y<.01||vDS.x>.99||vDS.y>.99||vDS.z>
       .replace('#include <lights_fragment_maps>',`#if defined(RE_IndirectDiffuse)
         {vec3 wn=inverseTransformDirection(normal,viewMatrix),gn=normalize(vWN);
         ${kind==='lm'?`vec3 e=texture2D(uLM,vL).rgb;e*=e*e;e*=uGain;${o.ds?'{float l=dot(e,vec3(.333))*2.381;e*=mix(1.,mix(.74,.36,smoothstep(1.3,2.8,l)),1.-dynS(gn));}':''}vec3 a=shE(wn),b=shE(gn);float r=clamp((a.g+.004)/(b.g+.004),.45,1.7);irradiance=e*3.14159*r;gOcc=clamp(dot(e,vec3(.4))/(dot(b,vec3(.13))+.002),0.,1.)*${o.y?'.7':'.22'};`
-          :`irradiance=shE(${kind==='leaf'?'vec3(wn.x*.4,abs(wn.y)*.6+.4,wn.z*.4)':'wn'})${kind==='leaf'?'*(.35+.65*vC.g)':''};gOcc=${(o.occ??1).toFixed(2)};`}}
+          :`irradiance=${o.ao?'vAO*':''}shE(${kind==='leaf'?'vec3(wn.x*.4,abs(wn.y)*.6+.4,wn.z*.4)':'wn'})${kind==='leaf'?'*(.35+.65*vC.g)':''};gOcc=${(o.occ??1).toFixed(2)}${o.ao?'*vAO':''};`}}
         #endif
         #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
         radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*gOcc;
         #endif`);
+    if(o.hi)f=f.replace('#include <common>','#include <common>\nuniform float uHi;').replace('#include <opaque_fragment>','{float e=1.-abs(dot(normal,normalize(vViewPosition)));outgoingLight+=uHi*(vec3(1.,.70,.32)*(.28+1.2*e*e)+diffuseColor.rgb*1.7);}\n#include <opaque_fragment>');
     if(kind==='lm')f=f.replace('#include <lights_fragment_begin>',noSun);
     if(kind==='leaf')f=f.replace('#include <lights_fragment_begin>',`#include <lights_fragment_begin>
         #if NUM_DIR_LIGHTS > 0
         {float bk=max(0.,dot(-geometryNormal,directionalLights[0].direction))*.55+pow(max(0.,dot(-geometryViewDir,directionalLights[0].direction)),6.)*.35;reflectedLight.directDiffuse+=directLight.color*bk*diffuseColor.rgb*vec3(1.,1.,.5)*.32;}
         #endif`);
     s.fragmentShader=f};
-  m.customProgramCacheKey=()=>'s'+kind+(m.normalMap?1:0)+(o.near?1:0)+(o.key||'');return m}
+  m.customProgramCacheKey=()=>'s'+kind+(m.normalMap?1:0)+(o.near?1:0)+(o.hi?'h':'')+(o.key||'');return m}
 const ROUGH={glassd:.1,leaf:.8,void:1},CUT=/leaves2|plants/,BL=/^(decals2?|e_decals|e_chalk|e_gdec|e_road2|e_joints|e_litter|e_marking|e_sandedge|e_fdec)$/,TWO=/^(linen|plaid|wool|leaf|plain|glassd|e_leaves2|e_plants|enamel|e_sheet.*)$/;
+// vehicles: the tint colours the grey paint only, rust and dirt keep their own colour; alpha holds the shade in the corners
+const VEH={ao:1,key:'v',vHead:'varying float vAO;',vBody:'vAO=vc.a;',fHead:'varying float vAO;',fMap:'{vec3 t=diffuseColor.rgb/max(vC,vec3(.01));float M=max(t.r,max(t.g,t.b)),s=(M-min(t.r,min(t.g,t.b)))/max(M,.004);diffuseColor.rgb=t*mix(vC,vec3(1.),smoothstep(.12,.34,s));}'};
 export class World{
   constructor(scene,r,q){this.s=scene;this.r=r;this.q=q;this.T={};this.zones={};this.props={};this.env={}}
   geo(d,bin){const dv=new DataView(bin,d.o,d.v*28),n=d.v,P=new Float32Array(n*3),U=new Float32Array(n*2),N=new Int8Array(n*4),L=new Uint16Array(n*2),C=new Uint8Array(n*4);
     for(let i=0;i<n;i++){const o=i*28;for(let k=0;k<3;k++)P[i*3+k]=d.s[k]+dv.getUint16(o+k*2,true)/65535*d.r[k];for(let k=0;k<4;k++){N[i*4+k]=dv.getInt8(o+8+k);C[i*4+k]=dv.getUint8(o+24+k)}L[i*2]=dv.getUint16(o+12,true);L[i*2+1]=dv.getUint16(o+14,true);U[i*2]=dv.getFloat32(o+16,true);U[i*2+1]=dv.getFloat32(o+20,true)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N,4),3,0,true));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setAttribute('lmuv',new THREE.BufferAttribute(L,2,true));g.setAttribute('vc',new THREE.BufferAttribute(C,4,true));
     const x=d.o+d.v*28;g.setIndex(new THREE.BufferAttribute(d.b?new Uint32Array(bin.slice(x,x+d.i*4)):new Uint16Array(bin.slice(x,x+d.i*2)),1));g.computeBoundingSphere();return g}
-  async textures(names,prog){const big=/^(wall|paintT|white|parq|mosaic|conc|ktile|decals2?|ph_|e_grass2|e_leaves2|e_path|e_wall)/,li=[];
+  // big meshes fall into squares, so that what is behind the back is not drawn
+  tiles(g,on){const I=g.index.array,n=I.length/3;if(!on||n<5000)return[g];const P=g.attributes.position.array,C=new Map(),S=28;for(let t=0;t<n;t++){const a=I[t*3]*3,k=Math.floor(P[a]/S)*64+Math.floor(P[a+2]/S);const l=C.get(k);l?l.push(t):C.set(k,[t])}
+    const o=[];let rest=[];for(const l of C.values())if(l.length<900)rest=rest.concat(l);else o.push(l);if(rest.length)o.push(rest);if(o.length<2)return[g];const B=new THREE.Box3(),v=new THREE.Vector3();return o.map(l=>{const J=new I.constructor(l.length*3);B.makeEmpty();for(let i=0;i<l.length;i++)for(let k=0;k<3;k++){const q=J[i*3+k]=I[l[i]*3+k];B.expandByPoint(v.set(P[q*3],P[q*3+1],P[q*3+2]))}const h=new THREE.BufferGeometry();for(const a in g.attributes)h.setAttribute(a,g.attributes[a]);h.setIndex(new THREE.BufferAttribute(J,1));h.boundingBox=B.clone();h.boundingSphere=B.getBoundingSphere(new THREE.Sphere());return h})}
+  async textures(names,prog){const big=/^(cars?|carb|busb?|wall|paintT|white|parq|mosaic|conc|ktile|decals2?|ph_|e_grass2|e_leaves2|e_path|e_wall)/,li=[];
     for(const n of names)if(!this.T[n]&&!['glass','glassd','leaf','void'].includes(n)){this.T[n]={};const e=n.startsWith('e_');li.push([n,'d','tex/'+n+'_d.webp',{max:/^e_(leaves2|plants)/.test(n)?this.q.leaf:Math.min(this.q.tex,big.test(n)?2048:this.q.tex>=1024?(e?512:512):this.q.tex),aniso:big.test(n)?this.q.aniso:2}]);if(this.meta.n.includes(n))li.push([n,'n','tex/'+n+'_n.webp',{srgb:false,max:/^e_(leaves2|plants)/.test(n)?this.q.leaf/2:Math.max(256,this.q.tex/(big.test(n)?1:2)),aniso:2}])}
     if(this.q.hd){this.hd??=json('data/hd.json').catch(()=>[]).then(l=>new Set(l));const H=await this.hd;for(const a of li){const n=a[0].slice(2);if(a[0].startsWith('e_')&&H.has(n)&&(a[1]==='d'||H.has(n+'_n')))a[2]=a[2].replace('tex/','tex/pc/');a[3].max=4096;a[3].aniso=16}}
     let k=0;const w=async()=>{while(k<li.length){const[n,c,u,o]=li[k++];this.T[n][c]=await tex(this.r,u,o,prog)}};await Promise.all([w(),w(),w(),w()])}
-  mat(n,kind,o){const t=this.T[n]||{},m=new THREE.MeshStandardMaterial({map:t.d||null,normalMap:t.n||null,roughness:ROUGH[n]??(t.n?1:n.startsWith('e_glass')?.12:.85),metalness:/^steel$/.test(n)?.75:0,side:TWO.test(n)||CUT.test(n)||n==='conc'||n==='white'?THREE.DoubleSide:THREE.FrontSide,envMap:o.env||null,envMapIntensity:n==='glassd'?1.4:1});
+  mat(n,kind,o){if(/^(car|bus)b?$/.test(n))o={...o,...VEH};const t=this.T[n]||{},m=new THREE.MeshStandardMaterial({map:t.d||null,normalMap:t.n||null,roughness:ROUGH[n]??(t.n?1:n.startsWith('e_glass')?.12:.85),metalness:/^steel$/.test(n)?.75:0,side:TWO.test(n)||CUT.test(n)||n==='conc'||n==='white'?THREE.DoubleSide:THREE.FrontSide,envMap:o.env||null,envMapIntensity:n==='glassd'?1.4:1});
     if(CUT.test(n)||/^ph_plant/.test(n)){m.alphaTest=.42;m.alphaToCoverage=!!this.q.msaa;m.side=THREE.DoubleSide}
     if(BL.test(n)){m.transparent=true;m.depthWrite=false;m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-4}
     if(n==='glass'){m.transparent=true;m.color.set(.22,.24,.22);m.opacity=.16;m.roughness=.08;m.side=THREE.DoubleSide;m.depthWrite=false;m.envMapIntensity=2.5}
     if(n==='void')m.color.set(.012,.012,.012);m.name=n;return patch(m,kind,o)}
   async zone(z,prog){const dr=z==='Y'?'data/':this.dir,[j,b]=await Promise.all([json(`${dr}z${z}.json`),bytes(`${dr}z${z}.bin`,prog)]);const M=this.meta.lm[z]*.42;await this.textures(new Set(Object.values(j).flat().map(e=>e.m)),prog);
     const lm=await tex(this.r,`tex/lm_${z}.webp`,{srgb:false,mip:false,wrap:false,aniso:1,max:this.q.lm},prog),g=new THREE.Group(),sh=this.zoneSH(z),env=this.env[z];this.zones[z]=g;g.userData.solid=[];
-    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',m=new THREE.Mesh(this.geo(d,b),this.mat(d.m,kind,{lm,gain:M,sh,env,ns:1.2,ds:kind==='lm'&&this.q.fx&&/[YG]/.test(z)?(this.q.hd?10:5):0,y:/[YG]/.test(z),key:(/[YG]/.test(z)?'y':'')+(kind==='lm'&&this.q.fx&&/[YG]/.test(z)?'d':'')}));m.matrixAutoUpdate=false;m.receiveShadow=true;
-        const tr=m.material.transparent;m.castShadow=this.bvh&&z!=='P'?!tr&&part!=='ivy'&&!/^e_(grass|glass)/.test(d.m):z==='Y'?part==='veg':!tr&&d.m!=='white';if(tr)m.renderOrder=d.m==='glass'?30:10;if((z!=='Y'||this.bvh)&&(part==='main'||this.bvh&&part==='cars')&&!tr&&!CUT.test(d.m)){m.geometry.boundsTree=new MeshBVH(m.geometry,{maxLeafTris:8});g.userData.solid.push(m)}g.add(m)}
+    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',mt=this.mat(d.m,kind,{lm,gain:M,sh,env,ns:1.2,ds:kind==='lm'&&this.q.fx&&/[YG]/.test(z)?(this.q.hd?10:5):0,y:/[YG]/.test(z),key:(/[YG]/.test(z)?'y':'')+(kind==='lm'&&this.q.fx&&/[YG]/.test(z)?'d':'')});for(const ge of this.tiles(this.geo(d,b),/[YG]/.test(z))){const m=new THREE.Mesh(ge,mt);m.matrixAutoUpdate=false;m.receiveShadow=true;
+        const tr=m.material.transparent;m.castShadow=this.bvh&&z!=='P'?!tr&&part!=='ivy'&&!/^e_(grass|glass)/.test(d.m):z==='Y'?part==='veg':!tr&&d.m!=='white';if(tr)m.renderOrder=d.m==='glass'?30:10;if((z!=='Y'||this.bvh)&&(part==='main'||this.bvh&&part==='cars')&&!tr&&!CUT.test(d.m)){m.geometry.boundsTree=new MeshBVH(m.geometry,{maxLeafTris:8});g.userData.solid.push(m)}g.add(m)}}
     this.s.add(g);return g}
   zoneSH(z){const s=newSH(),l=this.probes.filter(p=>p.z===z);for(const p of l)p.sh.forEach((c,i)=>s.value[i].add(new THREE.Vector3(...c).multiplyScalar(1/l.length)));return s}
   async load(prog){this.meta=await json(this.dir+'meta.json');this.probes=this.meta.probes;for(const p of this.probes){const e=Math.max(.002,(p.sh[0][0]+p.sh[0][1]+p.sh[0][2])/3*.2821),g=4.5,f=Math.min(6,.42*Math.pow(e/g,-.25));p.sh=p.sh.map(c=>c.map(v=>v*f))}this.solids=this.meta.solids;
     const pm=new THREE.PMREMGenerator(this.r);for(const e of this.meta.env){const b=await bytes(this.dir+e.f),a=new Uint8Array(b),n=a.length/3,f=new Float32Array(n*4);for(let i=0;i<n;i++){for(let k=0;k<3;k++){const v=a[i*3+k]/255;f[i*4+k]=Math.min(1.6,v*v*v*v*e.g*(/[YG]/.test(e.z)?1:.7))}f[i*4+3]=1}
       const t=new THREE.DataTexture(f,e.w,e.w/2,THREE.RGBAFormat,THREE.FloatType);t.mapping=THREE.EquirectangularReflectionMapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;(this.env[e.z]??=pm.fromEquirectangular(t).texture)}
     const[j,b]=await Promise.all([json('data/props.json'),bytes('data/props.bin',prog)]);this.pj=j;this.pb=b;await this.textures(new Set(Object.values(j).flat().map(e=>e.m)),prog)}
-  prop(name,sh,o={}){const g=new THREE.Group();for(const d of this.pj[name]){const m=new THREE.Mesh((this.pg??={})[name+d.o]??=this.geo(d,this.pb),this.mat(d.m,'dyn',{sh,env:o.env||this.env.S||this.env.Y,near:o.near,occ:o.occ??.18}));m.receiveShadow=true;m.castShadow=!o.near;g.add(m)}return g}
+  prop(name,sh,o={}){const g=new THREE.Group();for(const d of this.pj[name]){const m=new THREE.Mesh((this.pg??={})[name+d.o]??=this.geo(d,this.pb),this.mat(d.m,'dyn',{sh,env:o.env||this.env.S||this.env.Y,near:o.near,occ:o.occ??.18,hi:o.hi}));m.receiveShadow=true;m.castShadow=!o.near;g.add(m)}return g}
   // probe blend for things that move
   light(sh,x,y,z,k=1){let w=0;const v=sh.value,t=this.tmp??=Array.from({length:9},()=>new THREE.Vector3());t.forEach(a=>a.set(0,0,0));const zn=this.zoneAt(x,y,z);
     for(const p of this.probes){const dx=p.p[0]-x,dy=(p.p[1]-y)*1.6,dz=p.p[2]-z,d=dx*dx+dy*dy+dz*dz+.05,q=(p.z===zn?1:.02)/(d*d);w+=q;for(let i=0;i<9;i++){const c=p.sh[i];t[i].x+=c[0]*q;t[i].y+=c[1]*q;t[i].z+=c[2]*q}}

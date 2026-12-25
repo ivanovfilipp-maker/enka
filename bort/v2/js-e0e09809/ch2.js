@@ -1,5 +1,5 @@
 // Глава 2. Дворы.
-import{bytes,json}from'./world.js';
+import{bytes,json}from'./world.js';import{field}from'./guide.js';
 export default function(E){
   const{THREE,$,cl,rnd,LS,P,G,cam,scene,snd,after,say,radioLine,goal,item,drop,has,solid,pos,check,grab,door,end}=E;const W=()=>E.world,H=()=>E.horde,V=()=>E.view,D=()=>E.dyn,gz=-.42,A=[-117,-105,80,90],F0=-.25,TOP=3.15,GX=-82.4;
   const EXP={Y:1.0,G:1.0,P:12},S=(o,v=true)=>{o.visible=v;return o},v0=new THREE.Vector3(),v1=new THREE.Vector3();
@@ -17,7 +17,7 @@ export default function(E){
   const see=(far0,near0=2.3)=>(z,q)=>{const far=far0*(P.cr?.6:1),near=near0*(P.cr?.55:1);if(z.hits>0||q<near)return true;const sp=Math.hypot(P.vx,P.vz);if(q<far*.75&&sp>2.8)return true;if(q>far)return false;const dx=(P.x-z.x)/q,dz=(P.z-z.z)/q;return Math.sin(z.yaw)*dx+Math.cos(z.yaw)*dz>.35&&W().clearLine(z.x,z.y,z.z,P.x,P.gy,P.z)};
   // ---------- bottles
   function toss(){if(P.bot<=0||V().tk||V().ts||P.lock||P.dead||V().rl)return;P.bot--;V().toss(()=>{cam.getWorldDirection(v0);const o=D().bottleT;o.visible=true;o.position.copy(cam.position).addScaledVector(v0,.45);W().light(o.userData.sh,o.position.x,o.position.y,o.position.z,1);shots.push({o,v:v0.clone().multiplyScalar(12.5).add(new THREE.Vector3(0,2.6,0)),t:0});snd.play('whoosh',.6)})}
-  function crash(x,y,z,n){snd.play('glass',1,{pos:{x,y,z},far:16});for(let i=0;i<16;i++)E.fx.add({x,y,z,vx:n.x*1.5+rnd(-1.6,1.6),vy:n.y*1.5+rnd(.2,2.2),vz:n.z*1.5+rnd(-1.6,1.6),g:8,dr:.7,s:rnd(.01,.028),a:.9,l:rnd(.4,.8),k:1,r:.22,gn:.42,b:.25});H().noise(x,z,17);nav.flood('lure',x,z);G.noise=1;if(G.cp===1&&!G.thrown){G.thrown=1;goal('Пройдите, пока они отвлеклись')}}
+  function crash(x,y,z,n){snd.play('glass',1,{pos:{x,y,z},far:16});for(let i=0;i<16;i++)E.fx.add({x,y,z,vx:n.x*1.5+rnd(-1.6,1.6),vy:n.y*1.5+rnd(.2,2.2),vz:n.z*1.5+rnd(-1.6,1.6),g:8,dr:.7,s:rnd(.01,.028),a:.9,l:rnd(.4,.8),k:1,r:.22,gn:.42,b:.25});H().noise(x,z,17);nav.flood('lure',x,z);G.noise=1;if(G.cp===1&&!G.thrown){G.thrown=1;goal('Пройдите, пока они отвлеклись',[-55.5,-61])}}
   function fly(dt){for(let i=shots.length-1;i>=0;i--){const s=shots[i],o=s.o;s.t+=dt;s.v.y-=9.8*dt;v1.copy(s.v).normalize();const l=s.v.length()*dt,h=W().ray(o.position,v1,l+.05);if(h||s.t>4||o.position.y<gz-1){if(h)crash(o.position.x+v1.x*h.t,o.position.y+v1.y*h.t+.03,o.position.z+v1.z*h.t,h.n);o.visible=false;shots.splice(i,1);continue}o.position.addScaledVector(s.v,dt);o.rotation.x+=dt*9;o.rotation.z+=dt*5}}
   // ---------- scenes
   function reset(cp){
@@ -30,54 +30,54 @@ export default function(E){
     const at0={0:[-2.4,-5.2,1.22],1:[-49.8,-31.5,Math.PI-.05],2:[-57.5,-63.6,2.2],3:[-96.8,-74.5,Math.PI],4:[-79,-90.6,Math.PI],5:[-103.2,-88.4,.75],6:[-113.2,-84.6,2.4],7:[-115.6,-87.6,2.5,TOP]}[cp];P.x=at0[0];P.z=-at0[1];P.yaw=at0[2];P.gy=P.y=at0[3]??groundY(P.x,P.z,0);P.pitch=0;G.lid=0;scenes(cp);E.sun.shadow.needsUpdate=true}
   function scenes(cp){
     if(cp===0)yard();if(cp<=1)gate_(cp);if(cp<=2)garages(cp);if(cp===3)row2();if(cp<=4)play(cp);if(cp<=5)shop(cp);if(cp===6)ladder();if(cp===7)roof()}
-  function yard(){goal('Идите по лепесткам');after(1.4,()=>say('Павел','Лепестки. Она шла здесь.'));
+  function yard(){goal('Идите по лепесткам',()=>G.cp<1?[-41.5,-15]:[-50.6,-32.5]);after(1.4,()=>say('Павел','Лепестки. Она шла здесь.'));
     const a=Z(3,-12.6,-6.6,{state:'idle',yaw:-1.9,spd:1.0,hp:95,on:see(6)}),b=Z(2,-28.9,-12.6,{state:'idle',yaw:1.5,spd:1.35,hp:90,on:(z,q)=>q<3.4||z.hits>0});
     at(-18,-11.8,3.2,()=>say('Павел','Бельё. Висит с того самого дня.'));at(-24.6,-12.8,2.4,()=>snd.play('groan',.9,{pos:{x:b.x,y:1.2,z:b.z}}));
     at(-41.5,-15,4,()=>{check(1)});Z(0,-46.2,-24.2,{state:'idle',yaw:2.4,spd:1.15,on:see(7)})}
   function gate_(cp){
     const g=[[2,-50.7,-48.4,.1],[0,-49.2,-49.4,-.3],[5,-52.0,-47.2,.35],[3,-53.7,-46.6,.8],[0,-50.8,-50.4,-.1]];g.forEach((q,i)=>{const z=Z(q[0],q[1],q[2],{state:'idle',yaw:q[3],spd:[1.2,1.05,1.3,1.,1.15][i],hp:100,on:(z,d)=>z.lure?d<1.5||z.hits>0:see(9.5)(z,d)});z.tag='five'});
-    const seen=()=>{if(G.cp<1)check(1);say('Павел','Пятеро. Патронов на всех не хватит.');goal('Найдите, чем их отвлечь')};cp?after(.6,seen):at(-50.6,-32.5,3.6,seen);
-    item('bot',-51.5,gz+.15,-36.85,'Взять бутылки',()=>{drop('bot');const d=D();S(d.bottle1,false);grab({src:d.bottle0,n:'bottleG',pose:'jar',grip:GR.bottle,hold:{p:[.10,-.20,-.38],r:[.1,.4,.12]},to:'pocket',look:.35,snd:'bottle',done(){S(d.bottle2,false);P.bot=maxB();goal('Бросьте бутылку в сторону от прохода');say('Павел','Они идут на звук.');$('bot').classList.add('hint')}})},{r:1.9});
-    at(-55.5,-61,3.6,()=>{check(2);goal('Идите к гаражам');say('Павел','Дальше гаражи. Она любила короткие пути.');$('bot').classList.remove('hint')})}
+    const seen=()=>{if(G.cp<1)check(1);say('Павел','Пятеро. Патронов на всех не хватит.');goal('Найдите, чем их отвлечь','bot')};cp?after(.6,seen):at(-50.6,-32.5,3.6,seen);
+    item('bot',-51.5,gz+.15,-36.85,'Взять бутылки',()=>{drop('bot');const d=D();S(d.bottle1,false);grab({src:d.bottle0,n:'bottleG',pose:'jar',grip:GR.bottle,hold:{p:[.10,-.20,-.38],r:[.1,.4,.12]},to:'pocket',look:.35,snd:'bottle',done(){S(d.bottle2,false);P.bot=maxB();goal('Бросьте бутылку в сторону от прохода',[-55.5,-61]);say('Павел','Они идут на звук.');$('bot').classList.add('hint')}})},{r:1.9,hl:['bottle0','bottle1','bottle2']});
+    at(-55.5,-61,3.6,()=>{check(2);goal('Идите к гаражам',[-78.4,-67.4]);say('Павел','Дальше гаражи. Она любила короткие пути.');$('bot').classList.remove('hint')})}
   const roofRun=(p,o={})=>{const z=H().spawn(p[0][0],-p[0][1],{kind:4,y:p[0][2],run:true,spd:4.3,hp:70,yaw:0,...o});z.state='path';z.path=p;z.pi=0;return z};
-  function garages(cp){const d=D(),R=1.97;if(cp===2)goal('Идите к гаражам');
+  function garages(cp){const d=D(),R=1.97;if(cp===2)goal('Идите к гаражам',[-78.4,-67.4]);
     at(-67.5,-67.4,2.6,()=>{for(let i=0;i<9;i++)after(i*.22,()=>snd.play('step_m',1,{pos:{x:-66-i*1.4,y:2,z:62},far:7}));after(1.1,()=>say('Павел','Кто-то бегает по крышам.'))});
     at(-72.6,-67.4,2.4,()=>{const z=roofRun([[-73.6,-62.2,R],[-79.6,-64.7,R],[-81.8,-70.0,R,1],[-87,-71.8,R],[-91.5,-73.2,R]],{hp:900});z.end='gone';snd.play('scream',1,{pos:{x:-76,y:2.4,z:63},far:9});after(2.3,()=>say('Павел','Быстрый. Очень быстрый.'))});
     trig.push({x:GX-.7,z:70.9,r:.9,f(){if(!V().torch){V().torch=true;snd.play('click',.8)}}});at(-88,-67.4,2.4,()=>{if(V().torch){V().torch=false;snd.play('click',.8)}});
-    at(-78.2,-67.4,2.3,()=>{if(G.cp<3&&!G.g47){say('Павел','Сорок седьмой не заперт.');goal('Осмотрите гараж 47')}});
+    at(-78.2,-67.4,2.3,()=>{if(G.cp<3&&!G.g47){say('Павел','Сорок седьмой не заперт.');goal('Осмотрите гараж 47',()=>has('gate')?'gate':has('bench')?'bench':[-94.5,-67.6])}});
     item('gate',GX-.8,gz+1.1,-69.15,'Открыть гараж 47',()=>{G.g47=1;drop('gate');solid('dG',0);door('gate47',Math.PI+1.9,.7,1.5,1);const z=Z(5,GX+.1,-73.4,{yaw:0,spd:1.2,hp:115});z.state='path';z.path=[[GX+.1,-73.4,gy(GX,-73.4)],[GX-.65,-71.4,gy(GX-.65,-71.4)],[GX-.75,-68.2,gy(GX-.75,-68.2)]];z.pv=1.35;after(.5,()=>snd.play('attack',1,{pos:{x:GX,y:1.2,z:73}}));
       item('ammo',GX-1.38,gz+.95,-72.9,'Взять патроны',()=>{drop('ammo');grab({src:d.ammo,n:'ammo',pose:'box',grip:GR.box,hold:{h:[[.085,-.125,-.33],[-.45,.62,-.64],[-.35,.45,.82]]},to:'pocket',regoal:1,snd:'box',look:.4,done(){P.res+=12;snd.play('pocket',.6)}})},{r:1.5});
-      item('bench',GX-1.35,gz+.95,-71.7,'Осмотреть верстак',()=>{drop('bench');choose()},{r:1.5})},{r:1.9});
-    at(-94.5,-67.6,2.6,()=>{goal('Не дайте ему зайти сбоку');const z=roofRun([[-88,-73.5,R],[-93.4,-73.0,R],[-96.8,-74.6,gy(-96.8,-74.6),1]]);z.end='walk';z.tag='run1';G.wait=()=>{if(z.dead){G.wait=null;after(.8,()=>{say('Павел','Такие бьют сбоку. Не стоять на месте.');check(3);row2()})}}})}
-  function row2(){goal('Выйдите к детской площадке');Z(2,-86.5,-82.4,{state:'idle',yaw:-1.6,spd:1.3,on:see(8)});Z(0,-83.4,-81.6,{state:'lie',yaw:1.2,spd:1.1,on:(z,q)=>q<4.6||z.hits>0});G.play2=0;
+      item('bench',GX-1.35,gz+.95,-71.7,'Осмотреть верстак',()=>{drop('bench');choose()},{r:1.5,hl:null})},{r:1.9,hl:'gate47'});
+    at(-94.5,-67.6,2.6,()=>{goal('Не дайте ему зайти сбоку',{foe:1});const z=roofRun([[-88,-73.5,R],[-93.4,-73.0,R],[-96.8,-74.6,gy(-96.8,-74.6),1]]);z.end='walk';z.tag='run1';G.wait=()=>{if(z.dead){G.wait=null;after(.8,()=>{say('Павел','Такие бьют сбоку. Не стоять на месте.');check(3);row2()})}}})}
+  function row2(){goal('Выйдите к детской площадке',[-79,-89.5]);Z(2,-86.5,-82.4,{state:'idle',yaw:-1.6,spd:1.3,on:see(8)});Z(0,-83.4,-81.6,{state:'lie',yaw:1.2,spd:1.1,on:(z,q)=>q<4.6||z.hits>0});G.play2=0;
     at(-79,-89.5,2.4,()=>{if(G.cp<4)check(4);if(!G.play2)play(4)})}
-  function play(cp){if(cp<4||G.play2)return;G.play2=1;goal('Идите по лепесткам');snd.calm=1;after(.8,()=>snd.music('m_photo',.85));
-    item('chalk',-79.3,-.2,-94.6,'Прочитать надпись',()=>{drop('chalk');say('Павел','«Потерялся? Иди по цветам».');say('Павел','Она учила их, как выжить.');after(5.2,()=>{goal('Идите по нарисованным цветам');snd.calm=0})},{r:2.6});
-    at(-90,-97.5,3,()=>{drop('chalk');snd.calm=0;goal('Идите по нарисованным цветам')});
+  function play(cp){if(cp<4||G.play2)return;G.play2=1;goal('Идите по лепесткам','chalk');snd.calm=1;after(.8,()=>snd.music('m_photo',.85));
+    item('chalk',-79.3,-.2,-94.6,'Прочитать надпись',()=>{drop('chalk');say('Павел','«Потерялся? Иди по цветам».');say('Павел','Она учила их, как выжить.');after(5.2,()=>{goal('Идите по нарисованным цветам',[-102.6,-88.4]);snd.calm=0})},{r:2.6});
+    at(-90,-97.5,3,()=>{drop('chalk');snd.calm=0;goal('Идите по нарисованным цветам',[-102.6,-88.4])});
     at(-102.6,-88.4,2.4,()=>{if(G.cp<5){check(5);shop(5)}})}
-  function shop(cp){if(cp<5||G.shop===G.t)return;G.shop=G.t;const d=D();goal('Войдите в аптеку');
-    item('dA',A[1],F0+1.1,-86.0,'Войти в аптеку',()=>{drop('dA');solid('dA',0);door('doorA',-1.75,.3,1.3);goal('Найдите её след');after(1,()=>say('Павел','Лена?'));
-      item('shelf',-109.5,F0+1.2,-85.2,'Осмотреть полки',()=>{drop('shelf');say('Павел','Лекарства на месте. Пропали только бинты.');look()},{r:2.7});
+  function shop(cp){if(cp<5||G.shop===G.t)return;G.shop=G.t;const d=D();goal('Войдите в аптеку','dA');
+    item('dA',A[1],F0+1.1,-86.0,'Войти в аптеку',()=>{drop('dA');solid('dA',0);door('doorA',-1.75,.3,1.3);goal('Найдите её след',()=>has('shelf')?'shelf':'band');after(1,()=>say('Павел','Лена?'));
+      item('shelf',-109.5,F0+1.2,-85.2,'Осмотреть полки',()=>{drop('shelf');say('Павел','Лекарства на месте. Пропали только бинты.');look()},{r:2.7,hl:null});
       item('band',-114.6,F0+.1,-83.3,'Поднять бинт',()=>{drop('band');grab({src:d.bandage,n:'bandage',pose:'box',grip:GR.band,hold:{h:[[.085,-.125,-.33],[-.45,.62,-.64],[-.35,.45,.82]]},to:'pocket',regoal:1,snd:'paper',look:1.5,up(){say('Павел','Кровь свежая. Значит, ранена она.')},done(){look()}})},{r:1.8});
       trig.push({x:-112.6,z:82,r:1.1,f(){if(!V().torch){V().torch=true;snd.play('click',.8)}}});item('kit',-113.4,F0+1.0,-80.72,'Взять аптечку',()=>{drop('kit');grab({src:d.medkit,n:'medkit',pose:'bar',grip:GR.kit,at:[0,.2,0],hold:{p:[.10,-.30,-.42],r:[.1,.35,0]},to:'pocket',regoal:1,snd:'take',look:.35,done(){P.hp=100;snd.play('pocket',.6)}})},{r:1.9});
-      item('am2',-109.95,F0+1.05,-85.1,'Взять патроны',()=>{drop('am2');grab({src:d.ammo2,n:'ammo',pose:'box',grip:GR.box,hold:{h:[[.085,-.125,-.33],[-.45,.62,-.64],[-.35,.45,.82]]},to:'pocket',regoal:1,snd:'box',look:.4,done(){P.res+=12;snd.play('pocket',.6)}})},{r:1.7})},{r:1.9})}
-  function look(){if(++G.looked<2||G.amb)return;G.amb=1;const go=()=>{if(G.amb===1){G.amb=2;ambush()}};after(3.0,()=>{goal('Вернитесь в зал');trig.push({x:-109.8,z:84.6,r:2.9,f(){after(.4,go)}});after(16,go)})}
+      item('am2',-109.95,F0+1.05,-85.1,'Взять патроны',()=>{drop('am2');grab({src:d.ammo2,n:'ammo',pose:'box',grip:GR.box,hold:{h:[[.085,-.125,-.33],[-.45,.62,-.64],[-.35,.45,.82]]},to:'pocket',regoal:1,snd:'box',look:.4,done(){P.res+=12;snd.play('pocket',.6)}})},{r:1.7})},{r:1.9,hl:'doorA'})}
+  function look(){if(++G.looked<2||G.amb)return;G.amb=1;const go=()=>{if(G.amb===1){G.amb=2;ambush()}};after(3.0,()=>{goal('Вернитесь в зал',[-109.8,-84.6]);trig.push({x:-109.8,z:84.6,r:2.9,f(){after(.4,go)}});after(16,go)})}
   function smash(n,yb){const d=D(),x=A[1]-.1;d[n].visible=false;snd.play('bigglass',1.1,{pos:{x,y:1.4,z:-yb},far:12});G.shake=.7;for(let i=0;i<46;i++)E.fx.add({x,y:F0+rnd(.7,2.4),z:-yb+rnd(-.6,.6),vx:rnd(-4.2,-.4),vy:rnd(-.6,1.6),vz:rnd(-1.2,1.2),g:8,dr:.5,s:rnd(.012,.05),a:.75,l:rnd(.5,1.1),k:1,r:.45,gn:.52,b:.5})}
-  function ambush(){goal('Отбейтесь');const j=(yb,n,sd)=>{const z=roofRun([[-99.5,yb-sd,gy(-99.5,yb-sd)],[-103.9,yb,gy(-103.9,yb)],[-106.6,yb,F0,1.1]],{hp:72});z.end='walk';z.tag='amb';z.onHop=()=>smash(n,yb)};
+  function ambush(){goal('Отбейтесь',{foe:1});const j=(yb,n,sd)=>{const z=roofRun([[-99.5,yb-sd,gy(-99.5,yb-sd)],[-103.9,yb,gy(-103.9,yb)],[-106.6,yb,F0,1.1]],{hp:72});z.end='walk';z.tag='amb';z.onHop=()=>smash(n,yb)};
     snd.play('scream',1,{pos:{x:-100,y:1,z:84},far:12});after(.9,()=>j(-84.3,'pane',2));after(1.6,()=>say('Павел','В окно!'));after(5.4,()=>j(-88.9,'pane3',-1));after(10.4,()=>j(-83.0,'pane2',3));
     after(10.6,()=>{G.wait=()=>{if(!H().list.some(z=>z.tag==='amb'&&!z.dead)&&!E.timers.length){G.wait=null;after(1,()=>{say('Павел','Ранена. И всё равно оставила мне дорогу.');check(6);ladder()})}}})}
-  function ladder(){goal('Поднимитесь на крышу');D().pane.visible=D().pane2.visible=D().pane3.visible=false;
+  function ladder(){goal('Поднимитесь на крышу','lad');D().pane.visible=D().pane2.visible=D().pane3.visible=false;
     item('lad',-116.15,F0+1.2,-89.3,'Подняться на крышу',()=>{drop('lad');P.lock=1;goal('');V().torch=false;{const v=(x,y,b)=>new THREE.Vector3(x,y,-b),r=(a,b,i,x)=>({a,b,p:v(x,F0+.28+i*.30,-89.45),F:new THREE.Vector3(0,1,0),N:new THREE.Vector3(0,-.25,1).normalize(),pose:'bar',off:.030}),e=(a,b,x)=>({a,b,p:v(x,TOP+.225,-89.58),F:new THREE.Vector3(0,0,1),N:new THREE.Vector3(0,-1,0),pose:'palm'});const K=[[0,P.y+P.eye],[.8,F0+1.62],[2.2,F0+2.7],[3.4,F0+3.9],[4.4,TOP+1.35]],eye=t=>{let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const q=cl((t-K[i][0])/(K[i+1][0]-K[i][0]),0,1);return K[i][1]+(K[i+1][1]-K[i][1])*q*q*(3-2*q)},wh=h=>{for(let t=.3;t<4.4;t+=.02)if(eye(t)>=h&&t>.8)return t;return 4.4},H=[[],[]];for(let i=4;i<=10;i++){const h=F0+.28+i*.30,a=i<6?.42+(i-4)*.34:wh(h-.40),b=wh(h+.06);if(b>a+.12&&h<TOP+.1)H[i%2].push(r(a,b,i,i%2?-115.98:-116.36))}for(const l of H)for(let i=0;i+1<l.length;i++)l[i].b=Math.min(l[i].b,l[i+1].a-.16);H[0].push(e(Math.max(3.55,H[0].at(-1).b+.2),4.3,-116.38));H[1].push(e(Math.max(3.4,H[1].at(-1).b+.2),4.2,-115.96));V().plant({T:4.8,R:H[0],L:H[1]})}for(let i=0;i<8;i++)after(.5+i*.42,()=>snd.play(i%2?'iron':'cloth',.4));const y=TOP,s=Math.PI;
       G.cam={t:0,k:[[0,P.x,P.y+P.eye,-P.z,P.yaw,P.pitch,0],[.8,-116.17,F0+1.62,-88.95,s,.35,0],[2.2,-116.17,F0+2.7,-89.05,s,.55,.02],[3.4,-116.17,F0+3.9,-89.05,s,.1,-.02],[4.4,-116.17,y+1.35,-88.75,s-.15,-.1,.02],[5.4,-115.9,y+1.62,-87.9,s-.35,-.02,0]],end(){P.x=-115.9;P.z=87.9;P.gy=P.y=y;P.yaw=s-.35;P.pitch=-.02;P.lock=0;G.cam=null;check(7);roof()}}},{r:2.5})}
-  function roof(){goal('Осмотритесь');G.k7=0;after(1.6,()=>{snd.play('beep',.8);say('Павел','Рация. Сигнал чище.');after(1.4,()=>{const s=new THREE.Object3D();s.position.set(.20,-.44,-.20);cam.add(s);snd.play('pocket',.7);
+  function roof(){goal('Осмотритесь',[-130.2,-114.6,7.4,'Школа']);G.k7=0;after(1.6,()=>{snd.play('beep',.8);say('Павел','Рация. Сигнал чище.');after(1.4,()=>{const s=new THREE.Object3D();s.position.set(.20,-.44,-.20);cam.add(s);snd.play('pocket',.7);
       V().take({src:s,n:'radio',pose:'box',grip:GR.radio,hold:{p:[.10,-.165,-.33],r:[-.10,-.22,-.10]},to:'hold',up(){const st=snd.loop('_static',.2);after(.4,()=>{radioLine('Говорит Энка-один. Говорит Энка-один.',2.8,()=>st?.set(.08));radioLine('Последний борт на закате.',2.4);say('Павел','Школа. Сигнал идёт из школы.');say('Павел','Держись. Иду к тебе.');E.queue({who:'',t:' ',d:.1,f(){snd.calm=1;snd.music('m_petal',1);st?.stop();after(5.5,()=>{V().release();end()})}})})},done(){cam.remove(s)}})})})}
   // the workbench: one of two improvements
-  function choose(){G.state='pause';document.body.dataset.s='up';$('up').querySelectorAll('button').forEach(b=>b.onclick=()=>{LS.s('up2',b.dataset.u);V().fastRl=b.dataset.u==='reload';if(b.dataset.u==='bottles')P.bot=4;snd.play(b.dataset.u==='reload'?'slide':'bottle',.9);G.state='play';document.body.dataset.s='play';say('Павел','Пригодится.');goal('Идите дальше между гаражами')})}
+  function choose(){G.state='pause';document.body.dataset.s='up';$('up').querySelectorAll('button').forEach(b=>b.onclick=()=>{LS.s('up2',b.dataset.u);V().fastRl=b.dataset.u==='reload';if(b.dataset.u==='bottles')P.bot=4;snd.play(b.dataset.u==='reload'?'slide':'bottle',.9);G.state='play';document.body.dataset.s='play';say('Павел','Пригодится.');goal('Идите дальше между гаражами',[-94.5,-67.6])})}
   // visible ground from the walk map, smooth between the cells
   function hgt(x,b){const g=grid;if(!g)return gz;const u=cl((x-g.x0)/g.c-.5,0,g.w-2),v=cl((b-g.y0)/g.c-.5,0,g.h-2),i=u|0,j=v|0,f=u-i,k=v-j,q=j*g.w+i,H=g.hz;return -.6+.005*((H[q]*(1-f)+H[q+1]*f)*(1-k)+(H[q+g.w]*(1-f)+H[q+g.w+1]*f)*k)}
   const gy=(x,b)=>groundY(x,-b,0);
   function groundY(x,z,y){const b=-z;if(inShop(x,z))return y>1.6?TOP:F0;if(x>-105.1&&x<-103.4&&b>-87.4&&b<-84.6){const h=hgt(x,b);return h+(F0-h)*cl((-103.4-x)/1.2,0,1)};if(x>-3.3&&x<2.3){if(b>-2.35)return 0;if(b>-3.1)return hgt(x,b)*(-2.35-b)/.75}return hgt(x,b)}
-  return{n:2,zoneList:['Y','G','P'],kinds:[0,2,3,4,5],props:['doorA','gate47','ammo','bandage','medkit','bottleG','pane'],warm:[-3,-.4,10],bvh:1,
+  return{n:2,ways:()=>field(grid,(x,z)=>groundY(x,z,0)),zoneList:['Y','G','P'],kinds:[0,2,3,4,5],props:['doorA','gate47','ammo','bandage','medkit','bottleG','pane'],warm:[-3,-.4,10],bvh:1,
     solids:[[-105.3,-104.9,-86.65,-85.35,F0-1,F0+2.2,'','dA'],[GX-1.7,GX,-69.35,-69.1,gz,gz+2.2,'','dG']],
     reset,quit(){},throw:toss,sound:z=>z==='P'?'A':'Y',
     async boot(){const w=W(),[m,b]=await Promise.all([json('data/c2/grid.json'),bytes('data/c2/grid.bin')]);grid={...m,d:new Uint8Array(b,0,m.w*m.h),hz:new Uint8Array(b,m.w*m.h,m.w*m.h)};w.grid=grid;nav=new Nav(grid);H().nav=nav;const d=D(),mk=(n,p)=>{const o=E.put(p,0,-50,0);d[n]=o;return o};for(const i of[0,1,2])mk('bottle'+i,'bottleG');mk('bottleT','bottleG');mk('ammo2','ammo');mk('pane2','pane');mk('pane3','pane');E.fixDyn(['ammo','pane']);
