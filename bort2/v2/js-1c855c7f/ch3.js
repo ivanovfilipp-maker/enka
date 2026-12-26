@@ -85,7 +85,7 @@ export default function(E){
     async boot(){await K.boot();const d=D(),w=W(),mk=(n,p)=>{const o=E.put(p,0,-50,0);d[n]=o;return o};mk('door3','doorS');mk('doorR','doorS');d.doorE=d.doorM;mk('dg0','doorG');mk('dg1','doorG');mk('shells2','shells');beacon=K.glow(4.5,255,150,70);beacon.position.set(-130.2,11.6,114.6);
       const T=[[-106.2,-108.6],[-106,-113.8],[-110,-115.4],[-115.2,-117.4],[-120.2,-118],[-123.2,-118.6],...[[-2.2,19.8],[-53.7,-8.6],[-53.6,-11.4],[-51.2,-12.2]].map(q=>S(...q))];petals=E.petals(T,'E',groundY)},
     step(dt){K.step(dt);if(beacon)beacon.material.opacity=G.t%2.4<.35?1:.04;
-      if(S0.pow){S0.pwT+=dt;const t=S0.pwT;let k=t<1.6?(Math.sin(t*47)*Math.sin(t*19)>.1?t/1.6:.08):.95+.05*Math.sin(G.t*31);if(S0.fight&&G.cp<7&&gym(P.x,P.z)){const q=(G.t*.37)%1;k*=q<.12?.05:q<.20?(G.t*13%1<.5?1:.1):1}E.uni.uPow.value=k;S0.pk=k;if(gen){const s=S(-59.6,-13.6),q=Math.hypot(P.x-s[0],P.z+s[1]);gen.set(.9/(1+(q/5)**1.5),.3)}}
+      if(S0.pow){S0.pwT+=dt;const t=S0.pwT;let k=t<1.6?(Math.sin(t*47)*Math.sin(t*19)>.1?t/1.6:.08):1;E.uni.uPow.value=k;S0.pk=k;if(gen){const s=S(-59.6,-13.6),q=Math.hypot(P.x-s[0],P.z+s[1]);gen.set(.9/(1+(q/5)**1.5),.3)}}
       if(S0.rec&&G.cp>=5){S0.recT-=dt;if(S0.recT<=0&&!E.talking()){S0.recT=15;const s=S(-59,41);if(Math.hypot(P.x-s[0],P.z+s[1])<15){radioLine('Говорит Энка-один. Говорит Энка-один.',2.8);radioLine('Кхе-кхе… Повторяю: последний борт на закате.',4)}}}
       if(G.cp===2&&(S0.shT-=dt)<=0){S0.shT=rnd(2.4,5);const l=H().list.filter(z=>z.type==='ls'&&!z.dead);if(l.length){const z=l[Math.random()*l.length|0];snd.play('klik',.8,{pos:{x:z.x,y:z.y+1.6,z:z.z},rate:rnd(.85,1.15)})}}},
     zoneAt:(x,y,z)=>inR(x,z)?'R':'E',groundY,surface:(x,y,z)=>inR(x,z)?(gym(x,z)?'w':'c'):K.grid&&-z<-94?'c':'g',

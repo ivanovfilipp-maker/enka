@@ -1,19 +1,20 @@
 import * as THREE from 'three';
 export class Post{
-  constructor(r,hi){this.r=r;this.hi=!!hi;this.rt=null;this.u={t:{value:null},uRes:{value:new THREE.Vector2()},uAsp:{value:1},uTime:{value:0},uVel:{value:new THREE.Vector2()},uHurt:{value:0},uDead:{value:0},uExp:{value:1},uLid:{value:1},uBlur:{value:0},uFx:{value:1},uWhite:{value:0},tA:{value:null},tG:{value:null},uHi:{value:hi?1:0},uGl:{value:0}};
+  constructor(r,hi){this.r=r;this.hi=!!hi;this.rt=null;this.u={t:{value:null},uRes:{value:new THREE.Vector2()},uAsp:{value:1},uTime:{value:0},uVel:{value:new THREE.Vector2()},uHurt:{value:0},uDead:{value:0},uExp:{value:1},uLid:{value:1},uBlur:{value:0},uFx:{value:1},uWhite:{value:0},tA:{value:null},tG:{value:null},uHi:{value:hi?1:0},uGl:{value:0},uCin:{value:1},gLo:{value:new THREE.Vector3(1,1,1)},gHi:{value:new THREE.Vector3(1,1,1)},uSat:{value:1}};
     this.m=new THREE.ShaderMaterial({uniforms:this.u,depthTest:false,depthWrite:false,toneMapped:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
-      precision highp float;varying vec2 v;uniform sampler2D t;uniform vec2 uRes,uVel;uniform float uAsp,uTime,uHurt,uDead,uExp,uLid,uBlur,uFx,uWhite,uHi,uGl;uniform sampler2D tA,tG;
+      precision highp float;varying vec2 v;uniform sampler2D t;uniform vec2 uRes,uVel;uniform float uAsp,uTime,uHurt,uDead,uExp,uLid,uBlur,uFx,uWhite,uHi,uGl;uniform sampler2D tA,tG;uniform float uCin,uSat;uniform vec3 gLo,gHi;
       float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       vec3 film(vec3 x){x*=.7;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
       void main(){vec2 d=v-.5;float r=dot(d*vec2(uAsp,1.),d*vec2(uAsp,1.))*4./(uAsp*uAsp+1.);vec3 c;
         float n=h(gl_FragCoord.xy+fract(uTime)*91.7);
-        if(uFx>.5&&length(uVel)>.0008){c=vec3(0.);for(int i=0;i<4;i++)c+=texture2D(t,v+uVel*((float(i)+n)/4.-.5)).rgb;c*=.25;}else c=texture2D(t,v).rgb;
+        if(uFx>.5&&length(uVel)>.0008){c=vec3(0.);for(int i=0;i<4;i++)c+=texture2D(t,v+uVel*((float(i)+n)/4.-.5)).rgb;c*=.25;}else{c=texture2D(t,v).rgb;if(uCin>.5&&r>.30){float k=(r-.30)*.0026;c.r=texture2D(t,v+d*k).r;c.b=texture2D(t,v-d*k).b;}}
         if(uFx>.5){vec2 p=1./uRes;vec3 b=(texture2D(t,v+p).rgb+texture2D(t,v-p).rgb+texture2D(t,v+vec2(p.x,-p.y)).rgb+texture2D(t,v+vec2(-p.x,p.y)).rgb)*.25;c=max(c+(c-min(b,vec3(6.)))*.28,0.);}
         if(uBlur>.01){vec3 b=textureLod(t,v,1.+uBlur*4.5).rgb;c=mix(c,b,min(1.,uBlur*2.));}
         if(uHi>.5){float ao=texture2D(tA,v).r;c*=mix(vec3(ao),vec3(1.),.12+.38*smoothstep(1.2,5.,dot(c,vec3(.33))*uExp))*mix(vec3(1.),vec3(1.02,1.,.98),1.-ao);}
-        c*=uExp;c=min(c,vec3(60.));vec3 g=(textureLod(t,v,3.).rgb*.25+textureLod(t,v,4.5).rgb*.35+textureLod(t,v,6.).rgb*.4)*uExp;c+=max(g-.75,0.)*.30+g*.035;if(uHi>.5)c+=vec3(1.,.86,.62)*texture2D(tG,v).r*uGl;
+        c*=uExp;c=min(c,vec3(60.));vec3 g3=textureLod(t,v,3.).rgb,g4=textureLod(t,v,4.5).rgb,g=(g3*.25+g4*.35+textureLod(t,v,6.).rgb*.4)*uExp;if(uCin>.5){float lc=dot(c,vec3(.33)),lb=dot(g3+g4,vec3(.166))*uExp;c*=clamp(1.+.30*(lc-lb)/(lc+lb+.10),.80,1.22);c+=max(g-.9,0.)*vec3(.16,.055,.015);}c+=max(g-.75,0.)*.30+g*.035;if(uHi>.5)c+=vec3(1.,.86,.62)*texture2D(tG,v).r*uGl;
         c*=1.-r*r*.30-r*.10;c=film(c);
         float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.90);c=mix(c,c*vec3(.90,1.,1.05),smoothstep(.45,.0,l));c=mix(c,c*vec3(1.04,1.,.93),smoothstep(.35,1.,l));
+        if(uCin>.5){c*=mix(gLo,gHi,smoothstep(.02,.55,l));c=max(mix(vec3(l),c,uSat*(1.-.55*min(1.,uHurt))),0.);}
         c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.14);c+=(n-.5)*mix(.035,.012,l);
         c=mix(c,vec3(.25,.01,.005)*(.4+l),clamp(smoothstep(.2,1.2,r)*uHurt,0.,.85));c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.8,.3,.27)*.5,uDead);c=mix(c,vec3(1.,.985,.94),uWhite);
         float e=abs(d.y)*2.+d.x*d.x*.55;c*=smoothstep(uLid*1.35+.02,uLid*1.35-.22,e);
