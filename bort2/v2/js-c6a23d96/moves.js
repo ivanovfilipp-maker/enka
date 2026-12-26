@@ -39,6 +39,7 @@ const SOFT=[[4,7,.86,1.05],[10,13,.86,1.05],[4,13,.86,1.06],[10,7,.86,1.06],[0,2
 const HOLD=[[7,9],[13,15],[0,3],[4,6],[10,12],[8,14],[1,8],[1,14],[5,1],[11,1]];
 const T=new Float64Array(48),nv=new V(),X=new V(),Y=new V(),Zz=new V(),M=new THREE.Matrix4(),M2=new THREE.Matrix4();
 const frame=(x,u,out)=>{X.copy(x).normalize();Y.copy(u).addScaledVector(X,-u.dot(X)).normalize();Zz.crossVectors(X,Y);return out.makeBasis(X,Y,Zz)};
+const clamp1=(x,a,b)=>x<a?a:x>b?b:x;
 export class Rag{
   // where the joints are now, in the world
   static read(z,out){z.m.updateMatrixWorld(true);for(let i=0;i<16;i++){const e=z.b[JB[i]].matrixWorld.elements;out[i*3]=e[12];out[i*3+1]=e[13];out[i*3+2]=e[14]}const e=z.b.head.matrixWorld.elements,s=.155;out[9]=e[12]+e[4]*s;out[10]=e[13]+e[5]*s;out[11]=e[14]+e[6]*s;return out}
@@ -46,6 +47,8 @@ export class Rag{
     this.rx=R[7].clone().sub(R[13]);this.ru=R[1].clone().sub(R[0]);this.rs=R[4].clone().sub(R[10]);this.rn=R[2].clone().sub(R[1]);this.rf=[4,5,7,8,10,11,13,14].reduce((o,i)=>(o[i]=R[i+1].clone().sub(R[i]).normalize(),o),{});this.rh=new V(0,1,0);this.F1=frame(this.rx,this.ru,new THREE.Matrix4()).transpose().clone();this.F2=frame(this.rs,this.rn,new THREE.Matrix4()).transpose().clone()}
   rest(z){const P=z.rp??=(()=>{const o={},W=n=>{let v=new V(),b=z.b[n];while(b&&b.isBone){v.add(b.position);b=b.parent}return v};const hy=z.b.hips.position.clone();z.b.hips.position.copy(z.hp0);JB.forEach((n,i)=>o[i]=W(n));o[3].y+=.155;z.b.hips.position.copy(hy);return o})();return P}
   d(a,b){const p=this.p;return Math.hypot(p[a*3]-p[b*3],p[a*3+1]-p[b*3+1],p[a*3+2]-p[b*3+2])}
+  // the floor under a joint: between two flights of stairs the nearest step can be the one overhead, that one does not count
+  floor(w,x,y,z,by){let g=w.groundY(x,z,clamp1(y,by-.6,by+.55));if(g>y+.4){const l=w.groundY(x,z,y-1.4);if(l<g)g=l}return g}
   // push point i with speed v (m/s)
   hit(i,x,y,z){this.E=1e9;const o=this.o,h=this.h;o[i*3]-=x*h;o[i*3+1]-=y*h;o[i*3+2]-=z*h;this.still=0;this.sleep=false}
   pull(a,b,len,k){const p=this.p,i=a*3,j=b*3,x=p[j]-p[i],y=p[j+1]-p[i+1],z=p[j+2]-p[i+2],d=Math.sqrt(x*x+y*y+z*z)||1e-6,wa=IM[a],wb=IM[b],f=(d-len)/d*k/(wa+wb);p[i]+=x*f*wa;p[i+1]+=y*f*wa;p[i+2]+=z*f*wa;p[j]-=x*f*wb;p[j+1]-=y*f*wb;p[j+2]-=z*f*wb}
@@ -56,7 +59,7 @@ export class Rag{
         for(let c=0;c<this.hold.length;c++){const q=this.hold[c],k=(c<2||c===5?kl*.55:kt*.35);if(k>0)this.pull(q[0],q[1],q[2],k)}
         for(const q of this.soft){const d=this.d(q[0],q[1]);if(d<q[2])this.pull(q[0],q[1],q[2],.5);else if(d>q[3])this.pull(q[0],q[1],q[3],.6)}
         this.knees();for(const q of this.rig)this.pull(q[0],q[1],q[2],1);
-        for(let i=0;i<16;i++){const j=i*3,g=w.groundY(p[j],p[j+2],Math.max(by-.6,p[j+1]))+RD[i];if(p[j+1]<g){if(n===0&&!this.thud&&(i<4||i===7||i===13)&&o[j+1]-p[j+1]>.011){this.thud=true}p[j+1]=g;const f=.42;o[j]+=(p[j]-o[j])*f;o[j+2]+=(p[j+2]-o[j+2])*f;if(n===6)o[j+1]=p[j+1]-(p[j+1]-o[j+1])*.2}}
+        for(let i=0;i<16;i++){const j=i*3,g=this.floor(w,p[j],p[j+1],p[j+2],by)+RD[i];if(p[j+1]<g){if(n===0&&!this.thud&&(i<4||i===7||i===13)&&o[j+1]-p[j+1]>.011){this.thud=true}p[j+1]=g;const f=.42;o[j]+=(p[j]-o[j])*f;o[j+2]+=(p[j+2]-o[j+2])*f;if(n===6)o[j+1]=p[j+1]-(p[j+1]-o[j+1])*.2}}
       }
       for(let i=0;i<16;i++){const j=i*3;nv.set(p[j],0,p[j+2]);w.push(nv,RD[i],Math.max(by,p[j+1]-1.2>by?p[j+1]-1.2:by));if(nv.x!==p[j]||nv.z!==p[j+2]){p[j]=nv.x;p[j+2]=nv.z;o[j]+=(p[j]-o[j])*.5;o[j+2]+=(p[j+2]-o[j+2])*.5}}
       // stiff joints and no energy out of nothing: a body only ever loses speed
