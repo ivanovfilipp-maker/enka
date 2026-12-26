@@ -37,13 +37,18 @@ export default function(E){
       for(const[t,n]of[[.3,'wood'],[1.1,'step_w'],[1.9,'cloth'],[2.7,'iron'],[3.4,'cloth'],[4.1,'thud']])after(t,()=>snd.play(n,.5));
       G.cam={t:0,k:[[0,P.x,P.y+P.eye,-P.z,P.yaw,P.pitch,0],CS(.9,1.25,20.1,1.45,180,-14),CS(1.9,.78,20.1,2.02,180,-20,3),CS(2.9,.12,20.08,1.97,182,-26,-3),CS(3.6,-.62,20.05,1.72,186,-30,2),CS(4.5,-1.5,20,F+1.62,200,-4)],end(){const q=S(-1.5,20);P.x=q[0];P.z=-q[1];P.gy=P.y=F;P.yaw=K.hy(200+TH);P.pitch=-.07;P.lock=0;G.cam=null;V().torch=true;snd.play('click',.7);check(1);canteen()}}},{r:2.7,hl:null})}
   // ---------- 1 the canteen
+  function warnListeners(){
+    S0.warned=true;
+    E.tip('Нажмите ↓, чтобы подкрасться. Бутылка отвлечёт слухачей','Перед коридором присядьте (C). Бутылка (G) отвлечёт слухачей',10);
+  }
   function canteen(){goal('Выйдите из столовой в коридор',wayS(-15,11.8));after(1,()=>say('Павел','Столовая. Здесь пахло булочками с маком.'));Zs('wk',-9.8,14.6,200,{spd:1.15,hp:95,see:6});Zs('wm',-12.6,17.6,100,{see:6});Zs('wk',-4,13.8,300,{state:'lie',hp:95,on:(z,q)=>q<3.2||z.hits>0});
-    K.at(S(-6,12.4),3.4,()=>say('Павел','«Тихо. Они слушают». Детский почерк.'));K.at(S(-14.8,11.8),2.2,()=>{check(2);corr()})}
+    K.at(S(-6,12.4),3.4,()=>say('Павел','«Тихо. Они слушают». Детский почерк.'));
+    K.at(S(-14.8,11.8),9,()=>{if(G.cp===1)warnListeners()});K.at(S(-14.8,11.8),2.2,()=>{check(2);corr()})}
   // ---------- 2 those who listen
-  function corr(){goal('Пройдите по коридору к холлу',wayS(-40.6,8.4));after(.8,()=>say('Павел','Направо и прямо, до холла. Откуда я знаю дорогу?'));for(const[u,v,a]of[[-25.6,8.5,20],[-31.6,8,160],[-36.9,8.9,340],[-23.6,2.6,90]])Zs('ls',u,v,a,{tag:'lis'});
-    K.at(S(-18.2,8.8),2.6,()=>{snd.play('klik',1,at3(-25.6,8.5,2));say('Павел','Слепые. Идут на звук.');E.tip('Стрелка вниз: присесть и идти тихо. Бутылка уведёт их','C: присесть и идти тихо, G: бросить бутылку, чтобы увести их',10)});
+  function corr(){if(!S0.warned)warnListeners();goal('Тихо пройдите по коридору к холлу',wayS(-40.6,8.4));after(.8,()=>say('Павел','Направо и прямо, до холла. Откуда я знаю дорогу?'));for(const[u,v,a]of[[-25.6,8.5,20],[-31.6,8,160],[-36.9,8.9,340],[-23.6,2.6,90]])Zs('ls',u,v,a,{tag:'lis'});
+    K.at(S(-18.2,8.8),2.6,()=>{snd.play('klik',1,at3(-25.6,8.5,2));say('Павел','Слепые. Идут на звук.');if(P.bot>0)E.tip('Бросьте бутылку в сторону от прохода','G — бросить бутылку в сторону от прохода',5)});
     if(D().ammo.visible)IT('ammo',-26.6,4.7,.85,'Взять патроны',()=>{drop('ammo');K.box(D().ammo,()=>P.rsv.pistol+=18)},{r:1.8,hl:'ammo'});{const s=S(-21.4,12.3);E.medkit('c3',s[0],s[1],F+.80,ry(-100))}
-    K.at(S(-24.4,11.2),2.2,()=>say('Павел','Второй ряд, у окна. Там сидел я.'));K.until(()=>K.awake(),()=>{if(G.cp===2)say('Павел','Услышали!')});K.at(S(-41,8.4),3.2,()=>{check(3);post()})}
+    K.at(S(-24.4,11.2),2.2,()=>say('Павел','Второй ряд, у окна. Там сидел я.'));K.until(()=>G.cp!==2||H().list.some(z=>z.type==='ls'&&!z.dead&&z.state!=='idle'&&(!z.lure||Math.hypot(z.lure.x-P.x,z.lure.z-P.z)<1.6)),()=>{if(G.cp===2){say('Павел','Услышали!');goal('Пройдите по коридору к холлу')}});K.at(S(-41,8.4),3.2,()=>{check(3);post()})}
   // ---------- 3 the guard's booth
   const shellsItem=(id,o,u,v,h)=>IT(id,u,v,h,'Взять дробь',()=>{drop(id);K.box(o,()=>P.rsv.shotgun+=15,'shells')},{r:1.8,hl:id});
   function post(){goal('Осмотрите пост охраны','gun');after(.8,()=>say('Павел','Пост дяди Вити. У него всегда было ружьё.'));Zs('wk',-40.1,2.3,100,{state:'lie',spd:1.2,hp:120,tag:'vit',on:z=>S0.loud||z.hits>0});
@@ -51,7 +56,7 @@ export default function(E){
       after(3.2,()=>{goal('Отбейтесь',{foe:1});snd.play('scream',1,{...at3(-50,12,2),far:14});const w=(t,u,v,o)=>K.wake(Zs(t,u,v,270,{tag:'lob',...o}));w('wk',-48.6,14.6,{spd:1.5});w('wm',-51,-7,{spd:1.3});after(3,()=>{w('rn',-48.9,15.4);w('wk',-53.4,-7.4,{spd:1.6})});after(3.4,()=>K.until(()=>K.left('lob','vit')===0,()=>after(1,()=>{check(4);flowers()})))})}})},{r:1.9,hl:'gunS'})}
   // ---------- 4 the classroom
   function flowers(){goal('Идите по нарисованным цветам',wayS(-53.4,-10.6));after(.6,()=>say('Павел','Рисунки на стене. Дети жили здесь, в холле.'));if(D().shells.visible&&!has('shells')&&!S0.loud)shellsItem('shells',D().shells,-41.45,3.6,.9);Zs('wk',-53.8,-17.6,90,{spd:1.2,see:6});
-    K.at(S(-53.4,-10.6),2,()=>{say('Павел','Третий «Б». Палий Е.');goal('Войдите в класс','d3');IT('d3',-52,-12,1.1,'Войти в 3 «Б»',()=>{drop('d3');solid('d3',0);V().torch=false;door('door3',away(D().door3,104),.5,1.4);classroom()},{r:1.9,hl:'door3'})})}
+    K.at(S(-53.4,-10.6),2,()=>{say('Павел','Третий «Б».');goal('Войдите в класс','d3');IT('d3',-52,-12,1.1,'Войти в 3 «Б»',()=>{drop('d3');solid('d3',0);V().torch=false;door('door3',away(D().door3,104),.5,1.4);classroom()},{r:1.9,hl:'door3'})})}
   function classroom(){goal('Осмотрите класс','board');after(.8,()=>snd.music('m_photo',.8));const next=()=>{if(++S0.seen<2)return;after(4.5,()=>{check(5);toGen()})};
     IT('board',-49.2,-18.9,1.45,'Прочитать доску',()=>{drop('board');say('Павел','«Дядя Паша, найдите нашу учительницу».');say('Павел','Они знали моё имя.');next();if(has('foto'))goal('Осмотрите её стол','foto')},{r:3.2,hl:null});
     IT('foto',-47.72,-17.72,.85,'Взять фотографию',()=>{drop('foto');goal('');grab({src:D().photo2,n:'photo2',pose:'pin',grip:[[.058,-.016,.118],[.62,0,-.78],[-.18,.97,-.10]],hold:{p:[.05,-.03,-.34],r:[-.06,-Math.PI/2,-Math.PI/2]},to:'hold',look:.5,snd:'paper',up(){say('Павел','Выпускной. Вот я. А рядом она.');after(.6,()=>E.photo(url('tex/photo2_f.webp'),url('tex/photo2_b.webp'),k=>{if(k===1)say('Павел','«Если потеряешься, встретимся на трубах». Это мой почерк.');else{V().release();say('Павел','Лена…');next();if(has('board'))goal('Прочитайте доску','board')}},1))}})},{r:1.9,hl:'photo2'});

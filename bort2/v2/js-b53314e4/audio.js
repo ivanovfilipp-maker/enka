@@ -7,8 +7,18 @@ export class Sound{
   // everything is decoded while the game loads, before the first tap
   async load(ch,prog){try{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;const oc=new C(1,1,44100),dec=(b,o,n)=>new Promise((r,j)=>{const p=oc.decodeAudioData(b.slice(o,o+n),r,j);p?.then?.(r,j)});
       const[J,P,VJ,VP]=await Promise.all([json('snd/fx.json'),bytes('snd/fx.pak',prog),json(`snd/v${ch}.json`),bytes(`snd/v${ch}.pak`,prog)]);this.V={};this.VI=VJ;
-      const jobs=[];const skip=ch<3?/^(shotgun|rifle|roar|siren|klik|big(step|door)|_alarm|_gen|_fire|_hum|genstart|collapse|m_dawn|chain|pump|relay|fire$|lighter)/:ch===3?/^(roar|rifle|_heli|bigstep|collapse|m_dawn|_fire|fire$)/:/^(_heli|klik|genstart|_gen|collapse|m_dawn|bigdoor)/;for(const n in J){if(skip.test(n))continue;this.B[n]=[];J[n].forEach(([o,l,d],i)=>jobs.push(async()=>{try{this.B[n][i]=await dec(P,o,l);this.B[n][i].len=d}catch(e){}}))}for(const t in VJ)jobs.push(async()=>{try{this.V[t]=await dec(VP,VJ[t][0],VJ[t][1])}catch(e){}});
-      let k=0;await Promise.all([0,1,2,3,4,5].map(async()=>{while(k<jobs.length)await jobs[k++]()}))}catch(e){console.warn('sound',e)}}
+      const jobs=[];const skip=ch<3?/^(shotgun|rifle|roar|siren|klik|big(step|door)|_alarm|_gen|_fire|_hum|genstart|collapse|m_dawn|chain|pump|relay|fire$|lighter)/:ch===3?/^(roar|rifle|_heli|bigstep|collapse|m_dawn|_fire|fire$)/:/^(_heli|klik|genstart|_gen|m_dawn|bigdoor)/;for(const n in J){if(skip.test(n))continue;this.B[n]=[];J[n].forEach(([o,l,d],i)=>jobs.push(async()=>{try{this.B[n][i]=await dec(P,o,l);this.B[n][i].len=d}catch(e){}}))}for(const t in VJ)jobs.push(async()=>{try{this.V[t]=await dec(VP,VJ[t][0],VJ[t][1])}catch(e){}});
+      let k=0;await Promise.all([0,1,2,3,4,5].map(async()=>{while(k<jobs.length)await jobs[k++]()}))
+      // Use only the spoken class number before the pause on the classroom sign.
+      if(ch===3){
+        const t='Третий «Б».',b=this.V[Object.keys(this.V).find(k=>k.startsWith(t+' '))];
+        if(b&&!this.V[t]){
+          const u=oc.createBuffer(b.numberOfChannels,Math.floor(.96*b.sampleRate),b.sampleRate);
+          for(let i=0;i<b.numberOfChannels;i++)u.getChannelData(i).set(b.getChannelData(i).subarray(0,u.length));
+          this.V[t]=u;
+        }
+      }
+    }catch(e){console.warn('sound',e)}}
   start(){
     if(this.on){this.c.resume?.();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
     const c=this.c=new C({latencyHint:'interactive'});this.on=true;c.resume?.();const G=(v,to)=>{const g=c.createGain();g.gain.value=v;if(to)g.connect(to);return g};

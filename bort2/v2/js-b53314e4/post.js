@@ -12,7 +12,11 @@ export class Post{
         if(uBlur>.01){vec3 b=textureLod(t,v,1.+uBlur*4.5).rgb;c=mix(c,b,min(1.,uBlur*2.));}
         if(uHi>.5){float ao=texture2D(tA,v).r;c*=mix(vec3(ao),vec3(1.),.12+.38*smoothstep(1.2,5.,dot(c,vec3(.33))*uExp))*mix(vec3(1.),vec3(1.02,1.,.98),1.-ao);}
         c*=uExp;c=min(c,vec3(60.));vec3 g3=textureLod(t,v,3.).rgb,g4=textureLod(t,v,4.5).rgb,g=(g3*.25+g4*.35+textureLod(t,v,6.).rgb*.4)*uExp;if(uCin>.5){float lc=dot(c,vec3(.33)),lb=dot(g3+g4,vec3(.166))*uExp;c*=clamp(1.+.30*(lc-lb)/(lc+lb+.10),.80,1.22);c+=max(g-.9,0.)*vec3(.16,.055,.015);}c+=max(g-.75,0.)*.30+g*.035;if(uHi>.5)c+=vec3(1.,.86,.62)*texture2D(tG,v).r*uGl;
-        c*=1.-r*r*.30-r*.10;c=film(c);
+        // Give low indoor values a gentler curve without bleaching lamps and windows.
+        float inside=smoothstep(1.6,5.,uExp);
+        float dark=1.-smoothstep(.035,.30,dot(c,vec3(.30,.59,.11)));
+        c*=1.+inside*dark*.46;
+        c*=1.-(r*r*.30+r*.10)*(1.-.35*inside);c=film(c);
         float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.90);c=mix(c,c*vec3(.90,1.,1.05),smoothstep(.45,.0,l));c=mix(c,c*vec3(1.04,1.,.93),smoothstep(.35,1.,l));
         if(uCin>.5){c*=mix(gLo,gHi,smoothstep(.02,.55,l));c=max(mix(vec3(l),c,uSat*(1.-.55*min(1.,uHurt))),0.);}
         c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.14);c+=(n-.5)*mix(.035,.012,l);

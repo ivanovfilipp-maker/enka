@@ -145,7 +145,9 @@ export class View{
     const g=this.hr.m;g.updateMatrix();const loc=tn.makeRotationY(Math.PI).multiply(g.matrix).invert();tm.multiply(loc).decompose(pa,qa,tv);this.R.position.lerp(pa,w);qb.copy(this.R.quaternion).slerp(qa,w);this.R.quaternion.copy(qb)}
   kick(k=1){const a=(this.ads>.5?.7:1)*k,l=LONG[this.item];this.kz.v+=1.9*a*(l?.8:1);this.kp.v+=(l?1.5:2.5)*a;this.kr.v+=(Math.random()-.5)*3*a;this.sl=1;if(this.item==='shotgun')this.pump=.60}
   update(dt,o){this.t+=dt;const t=this.t;let ev=0;this.up=Math.min(1,this.up+dt*2.6);this.lup+=((this.torch&&!this.clip?1:0)-this.lup)*(1-Math.exp(-dt*7));this.ads+=((o.ads&&this.item!=='bar'&&this.item&&!this.rl&&!this.hlT?1:0)-this.ads)*(1-Math.exp(-dt*12));
-    const A=ss(0,1,this.ads),h=1-A,run=this.run=(this.run||0)+((o.sprint?1:0)-(this.run||0))*(1-Math.exp(-dt*8));this.bob+=dt*o.step;const b=this.bob,am=o.v*(h*.85+.12),nar=cl((1.35-o.asp)/.85,0,1);
+    const A=ss(0,1,this.ads),h=1-A,run=this.run=(this.run||0)+((o.sprint?1:0)-(this.run||0))*(1-Math.exp(-dt*8));// Ease the arms in and out of a stride. Keep the sight stable when aiming.
+    this.stride=(this.stride||0)+(o.v-(this.stride||0))*(1-Math.exp(-dt*10));
+    this.bob+=dt*o.step;const b=this.bob,am=this.stride*(h*.85+.06),nar=cl((1.35-o.asp)/.85,0,1);
     const lx=this.lx.step(dt,cl(o.vx,-3,3)),ly=this.ly.step(dt,cl(o.vy,-3,3)),kz=this.kz.step(dt),kp=this.kp.step(dt),kr=this.kr.step(dt),sl_=this.sto=(this.sto||0)+((this.stow||0)-(this.sto||0))*(1-Math.exp(-dt*13)),low=Math.max(1-ss(0,1,this.up),sl_);this.nar=nar;
     let x,y,z,rx,ry,rz;
     if(this.item==='pistol'){x=(.115-nar*.045)*h;y=-.135*h-.0245*A;z=-.40*h-.37*A;rx=0;ry=.05*h;rz=-.04*h;x+=run*-.02;y+=run*-.06;rx-=run*.45;
@@ -153,11 +155,15 @@ export class View{
     else if(this.long){const l=LONG[this.item];x=lerp_(l.hip[0]-nar*.045,l.ads[0],A);y=lerp_(l.hip[1],l.ads[1],A);z=lerp_(l.hip[2],l.ads[2],A);rx=.012*h;ry=.035*h;rz=-.03*h;x+=run*-.02;y+=run*-.05;rx-=run*.28;ry+=run*.42;if(this.rl)[ev,x,y,rx,ry,rz]=this.longRl(dt,x,y,rx,ry,rz)}
     else{x=.19-nar*.075;y=-.17;z=-.43;rx=-.25;ry=.12;rz=.10;y+=run*-.05;rx+=run*-.25;
       if(this.sw){this.sw+=dt/.62;const u=this.sw;if(u>.40&&!this.hitDone){this.hitDone=true;ev=10}if(u>=1)this.sw=0}}
-    x+=Math.sin(b)*.010*am+Math.sin(t*.9)*.002*h;y+=-Math.abs(Math.cos(b))*.012*am+Math.sin(t*1.7)*.0024*(h+.1)-low*.28;z+=kz*.42;
+    const stepDrop=.5+.5*Math.cos(2*b-.24);
+    x+=Math.sin(b)*.010*am+Math.sin(t*.9)*.002*h;
+    y+=-stepDrop*.012*am+Math.sin(t*1.7)*.0024*(h+.1)-low*.28;
+    z+=kz*.42-.006*am*Math.sin(2*b);
+    rz+=.019*Math.sin(b-.35)*am;
     this.R.position.set(x+lx*-.004,y+ly*.003,z);this.R.rotation.set(rx+kp*.10*(h*.5+.5)+ly*.012*h-low*.5,ry+lx*.016*h,rz+kr*.05-lx*.02*h,'YXZ');
     if(this.sw&&this.item==='bar')this.swingPose(this.sw);
     this.sl=Math.max(0,this.sl-dt*13);let e=this.empty&&!this.rl?1:Math.sin(Math.min(1,this.sl)*Math.PI*.5);if(this.rl&&this.rk){const u=this.rl;e=u<.86?1+.12*ss(.76,.84,u):1-ss(.86,.885,u)}this.slide.position.z=-.030*e;
-    const pu=0;if(this.long)this.longStep(dt);const l=ss(0,1,this.lup);this.L.visible=l>.02;this.L.position.set(-.195+nar*.06+Math.sin(b+.6)*.008*am+lx*-.003-A*.03,-.137+pu*.05-(1-l)*.34+Math.abs(Math.sin(b))*.008*am+Math.sin(t*1.3+1)*.002-A*.03,-.45-pu*.20);this.L.rotation.set(-.02+ly*.012-pu*.25,-.07+lx*.014,.05-lx*.02,'YXZ');
+    const pu=0;if(this.long)this.longStep(dt);const l=ss(0,1,this.lup);this.L.visible=l>.02;this.L.position.set(-.195+nar*.06+Math.sin(b+.6)*.008*am+lx*-.003-A*.03,-.137+pu*.05-(1-l)*.34+(.5-.5*Math.cos(2*b-.42))*.008*am+Math.sin(t*1.3+1)*.002-A*.03,-.45-pu*.20);this.L.rotation.set(-.02+ly*.012-pu*.25,-.07+lx*.014,.05-lx*.02,'YXZ');
     this.R.visible=!!this.item&&sl_<.955&&!this.act?.tip;this.hr.g.visible=this.ghost!==1;if(this.item){(this.item==='bar'?this.bar:this.long?this.long3[this.item].g:this.pis).visible=this.ghost!==1}this.hl.g.visible=this.tor.visible=this.ghost!==2;if(this.tk)this.takeStep(dt);if(this.ts)this.tossStep(dt);if(this.act)this.actStep(dt);if(this.rl&&this.item==='pistol')this.reloadHand();if(this.long)this.longHand();if(this.hlT)this.healStep(dt);this.arms();return ev}
   // reloading a long gun: shells one by one, or the whole magazine
   longRl(dt,x,y,rx,ry,rz){let ev=0;const u0=this.rl;if(this.item==='shotgun'){if(this.fin){this.fin-=dt;if(this.fin<=0){this.fin=0;this.rl=0;ev=4}}else{this.rl+=dt/(this.fastRl?.43:.60);if(u0<.50&&this.rl>=.50)ev=5;if(this.rl>=1){if(this.more)this.rl=.001;else{this.fin=.42;this.pump=.42;ev=6}}}this.tl=(this.tl||0)+(1-(this.tl||0))*(1-Math.exp(-dt*9));const k=this.fin?this.fin/.42:this.tl;return[ev,x-.02*k,y+.045*k,rx+.20*k,ry+.10*k,rz-.42*k]}
@@ -183,7 +189,9 @@ export class View{
       const mt=this.w.mat('linen','dyn',{sh:this.sh,near:true,occ:.12,env:this.w.envAny});mt.side=THREE.DoubleSide;this.wrap=new THREE.Mesh(g,mt);this.wrap.frustumCulled=false;this.hands[1].b[0].add(this.wrap)}this.wrap.visible=true;this.wrapG.setDrawRange(0,0)}
   healStep(dt){this.hlT+=dt;const t=this.hlT,sw=this.shw,k=sw?ss(0,.7,t)*(1-ss(sw-.6,sw,t)):ss(0,.45,t)*(1-ss(2.2,2.65,t)),w=cl((t-.5)/1.55,0,1),L=this.hands[1],R=this.hands[0],it=this.held.roll;L.g.visible=R.g.visible=true;
     // left: mirrored space, so x to the left is positive
-    const p=pa.set(-.055+.004*Math.sin(t*9),-.115-.40*(1-k),-.37),F=pb.set(-.93,.20,-.10).normalize(),N=pc.set(-.05,-.55,.84).normalize();L.set(p,palmQ(pd.crossVectors(F,N),N,qa));L.pose('box');if(sw){R.g.visible=false;it.visible=false;if(t>=sw){this.hlT=0;this.tg.remove(it);L.g.visible=false;if(!this.act&&!this.tk)this.stow=0;this.up=0}return}
+    // Pavel turns the sleeve towards the monitor for a second look.
+    const inspect=sw?ss(.65,2.1,t)*(1-ss(sw-1.6,sw-.45,t)):0;
+    const p=pa.set(-.055+.004*Math.sin(t*9)-.023*inspect,-.115-.40*(1-k)+.053*inspect,-.37+.036*inspect),F=pb.set(-.93,.20-.12*inspect,-.10).normalize(),N=pc.set(-.05,-.55+.52*inspect,.84).normalize();L.set(p,palmQ(pd.crossVectors(F,N),N,qa));L.pose('box');if(sw){R.g.visible=false;it.visible=false;if(t>=sw){this.hlT=0;this.tg.remove(it);L.g.visible=false;if(!this.act&&!this.tk)this.stow=0;this.up=0}return}
     this.cam.updateMatrixWorld();L.g.updateWorldMatrix(true,true);const ci=tn.copy(this.cam.matrixWorld).invert(),B=L.b[0],A=FOREARM(),O=new V3().addScaledVector(A,.08+.05*w).applyMatrix4(B.matrixWorld).applyMatrix4(ci),E=new V3().addScaledVector(A,.18).applyMatrix4(B.matrixWorld).applyMatrix4(ci).sub(O).normalize(),U=new V3(0,1,0).addScaledVector(E,-E.y).normalize(),W=new V3().crossVectors(E,U),a=w*Math.PI*2*3.2+.9,rd=.092+.010*Math.sin(a*2),X=new V3().addScaledVector(U,Math.sin(a)*rd).addScaledVector(W,-Math.cos(a)*rd),n=X.clone().negate().normalize(),f=new V3().crossVectors(n,E).multiplyScalar(1);
     const Nn=n.clone().multiplyScalar(.8).add(new V3(-.35,0,-.1)).normalize(),Ff=new V3(-.55,.35,-.75).addScaledVector(Nn,-new V3(-.55,.35,-.75).dot(Nn)).normalize();const pr=O.clone().add(X).addScaledVector(Ff,-.062).addScaledVector(Nn,-.034);pr.y-=.40*(1-k);R.set(pr,palmQ(new V3().crossVectors(Ff,Nn),Nn,qb));R.pose('pin');it.position.copy(O).add(X);it.position.y-=.40*(1-k);it.quaternion.setFromUnitVectors(YA,E);it.visible=t<2.15;
     this.wrapG.setDrawRange(0,Math.floor(w*60)*6);if(t>=2.65){this.hlT=0;it.visible=false;this.tg.remove(it);L.g.visible=R.g.visible=false;if(!this.act&&!this.tk)this.stow=0;this.up=0;this.wrap.visible=false;const c=this.hcb;this.hcb=null;c?.()}}

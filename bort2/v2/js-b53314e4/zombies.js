@@ -10,6 +10,21 @@ const q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),e1=new THREE.Euler(),v
 const axL=new THREE.Vector3(c40,s40,0),axR=new THREE.Vector3(c40,-s40,0);
 const TINT={ls:[.62,.66,.70],sc:[1.25,1.2,1.15],br:[.30,.29,.27]};
 const UP=new THREE.Vector3(0,1,0),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+function listen(z,p){
+  if(!z.lure||z.lure.ox!=null)z.lure={};
+  const L=z.lure;
+  L.x=p.x;L.z=p.z;L.t=5;z.lh=z.hits
+}
+// Direct pursuit and leaping must respect the same fire as the shared flow field.
+function crossesFire(fires,z,target){
+  const dx=target.x-z.x,dz=target.z-z.z,len=dx*dx+dz*dz||1;
+  for(const f of fires){
+    if(Math.abs(z.y-f.y)>=2.2)continue;
+    const x=f.x-z.x,y=f.z-z.z,t=clamp((x*dx+y*dz)/len,0,1);
+    if((x-t*dx)**2+(y-t*dz)**2<2.65**2)return true
+  }
+  return false
+}
 function skinMat(map,nrm,hair,ud){
   const m=new THREE.MeshStandardMaterial({map,normalMap:nrm,roughness:1,metalness:0,envMapIntensity:.8,...(hair?{alphaTest:.42,side:THREE.DoubleSide}:{})});m.userData=ud;
   m.onBeforeCompile=s=>{
@@ -17,11 +32,12 @@ function skinMat(map,nrm,hair,ud){
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest;attribute float part;varying float vPart;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vPart=part;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTint;uniform vec4 uHit[4];varying vec3 vRest;varying float vPart;float gB;'+SHF).replace('#include <lights_fragment_maps>',`irradiance+=shE(inverseTransformDirection(normal,viewMatrix));\n#ifdef USE_ENVMAP\nradiance+=getIBLRadiance(geometryViewDir,geometryNormal,max(material.roughness,.45))*.08;\n#endif`)
      .replace('#include <map_fragment>',`#include <map_fragment>
-       diffuseColor.rgb*=mix(vec3(uTint.x*.35+.65),uTint,vPart);
-       gB=0.;for(int i=0;i<4;i++){if(uHit[i].w>0.){vec3 d=vRest-uHit[i].xyz;d.y*=d.y<0.?.45:1.2;float k=length(d);gB=max(gB,smoothstep(uHit[i].w,uHit[i].w*.25,k+sin(vRest.x*90.+vRest.y*70.)*.006));}}
+       float face=clamp((vRest.y-1.46)*1.4,0.,.16)*clamp(vRest.z*19.,0.,1.);
+       diffuseColor.rgb*=mix(vec3(uTint.x*.35+.65+face),uTint,vPart);
+       gB=0.;for(int i=0;i<4;i++){if(uHit[i].w>0.){vec3 d=vRest-uHit[i].xyz;d.y*=d.y<0.?.45:1.2;float k=length(d);gB=max(gB,1.-smoothstep(uHit[i].w*.25,uHit[i].w,k+sin(vRest.x*90.+vRest.y*70.)*.006));}}
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.004,.003),gB*.92);`)
-     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(texture2D(normalMap,vNormalMapUv).b,.22,gB*.8);')
-     .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(texture2D(normalMap,vNormalMapUv).xy*2.-1.)*1.25;mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));normal=normalize(tbn*mapN);');
+     .replace('#include <roughnessmap_fragment>','vec3 skinMap=texture2D(normalMap,vNormalMapUv).rgb;float roughnessFactor=mix(skinMap.b,.22,gB*.8);')
+     .replace('#include <normal_fragment_maps>','vec3 mapN;mapN.xy=(skinMap.xy*2.-1.)*1.25;mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));normal=normalize(tbn*mapN);');
   };m.customProgramCacheKey=()=>'zomb'+(hair?1:0);return m;
 }
 export class Horde{
@@ -50,6 +66,7 @@ export class Horde{
     Object.assign(b,{live:true,x,z,y:o.y??this.w.groundY(x,z,o.y??0),yaw:rnd(0,6.28),hp:o.hp??100,run,spd:o.spd??(run?rnd(3.1,4.1):rnd(.85,1.35)),ph:rnd(0,6),t:rnd(0,50),state:o.state||'walk',st:0,on:o.on||null,vx:0,vz:0,
       imp:[0,0,0,0],iv:[0,0,0,0],stag:0,reach:0,cd:0,lure:null,lh:0,hop:0,lp:0,back:0,bs2:0,path:null,pi:0,pk:undefined,end:null,onHop:null,tag:null,see:0,sx:undefined,sz:undefined,sc:0,dv:null,nudge:0,slope:0,dead:0,fall:0,type:o.type||'',burn:0,scd:0,yell:0,hold:!!o.hold,onEnd:o.onEnd||null,onDie:o.onDie||null,onLand:null,stk:0,grow:o.type==='br'?1.34:o.type==='sc'?1.05:rnd(.95,1.04),hits:0,moan:rnd(1,6),legs:0,
       crawl:0,mw:0,rate:1,gt:rnd(0,6),it:rnd(0,9),mir:o.mir??Math.random()<.5,ft:0,fd:1,fy:0,ly:0,ov:null,arms:Math.random()<.3?'arms':Math.random()<.5?'lArm':'rArm',ra:rnd(.55,1),kx:0,kz:0,rag:null,gp:null,gw:0,gl:rnd(0,3),gd:new THREE.Vector3(0,0,1),fl:0,fr:0,drop:0,pt:-1,fc:0,pg:null,rs:0,th:0,push:0});
+    b.voice=0;
     const sp0=b.spd,G=GAIT[kind]||GAIT[0],cand=G.filter(g=>Clips.C[g].v*1.75>=sp0&&Clips.C[g].v*.6<=sp0);b.gait=o.gait||(run?'spastic':(cand.length?cand:['stumble','clumsy'])[Math.random()*(cand.length||2)|0]);b.idle=o.idle||IDLE[Math.random()*3|0];b.b.hips.position.copy(b.hp0);
     const t=rnd(.62,1.1);b.mat.userData.tint.value.set(t*rnd(.86,1.12),t*rnd(.9,1.06),t*rnd(.86,1.12));b.mat.userData.hit.value.forEach(h=>h.set(0,0,0,0));
     b.yaw=o.yaw??b.yaw;b.gx=b.gz=0;b.oy=0;b.sink=0;b.bx=b.bz=0;this.w.light(b.mat.userData.sh,x,b.y+1.1,z);b.m.visible=b.blob.visible=true;b.m.scale.setScalar(b.grow);if(b.type==='br')b.m.scale.x=b.m.scale.z=b.grow*1.17;if(TINT[b.type])b.mat.userData.tint.value.set(...TINT[b.type]);b.m.rotation.set(0,b.yaw,0,'YXZ');this.list.push(b);return b;
@@ -62,28 +79,49 @@ export class Horde{
     else{const f=o.pose==='front';R('spine',f?-.10:.06,v(1)*.4-.2,v(2)*.3-.15);R('chest',f?-.08:.05,v(3)*.4-.2,0);R('neck',f?-.25:-.05,0,0);R('head',f?-.15:-.05,v(4)*1.6-.8,v(5)*.6-.3);R('jaw',.2);R('lHp',-.25*v(6),.3,.12+.2*v(7));R('rHp',-.25*v(8),-.3,-.10-.2*v(9));R('lKn',(f?.15:.75)*v(6),0,0);R('rKn',(f?.15:.75)*v(8),0,0);R('lAn',.5,0,0);R('rAn',.5,0,0);R('lSh',f?-.2:.28,0,-A40+.2+v(10)*1.6);R('rSh',f?-.2:.28,0,A40-.2-v(11)*1.4);b.lEl.quaternion.setFromAxisAngle(axL,-.3-.6*v(12));b.rEl.quaternion.setFromAxisAngle(axR,-.3-.6*v(13));z.m.position.set(o.x+(f?-1:1)*Math.sin(o.yaw)*.9,o.y+(f?.125:.11),o.z+(f?-1:1)*Math.cos(o.yaw)*.9);z.m.rotation.set((f?1:-1)*Math.PI/2,o.yaw,0,'YXZ')}
     z.blob.position.set(o.x+Math.sin(o.yaw)*(o.pose==='sit'?.4:0),o.y+.012,o.z+Math.cos(o.yaw)*(o.pose==='sit'?.4:0));z.blob.scale.set(1.7,1,1.7);z.blob.visible=true;z.m.updateMatrixWorld(true);return z}
   // a bang: everyone near who is not already on the player goes to look
-  noise(x,z,r,sh){for(const q of this.list){if(q.dead||q.state==='path'||q.state==='scream'||q.hold||q.type==='sc'||sh&&q.state==='lie')continue;const d=Math.hypot(q.x-x,q.z-z);if(q.state==='lie'){if(d<r*.5)q.rs=q.rs||.01;continue}if(d<r&&!(q.d<2.6&&q.state!=='idle')){q.lure={x:x+rnd(-.9,.9),z:z+rnd(-.9,.9),t:rnd(17,21)};q.state='walk';this.ev.push({k:'moan',z:q,d:q.d})}}}
+  noise(x,z,r,sh){for(const q of this.list){if(q.dead||q.state==='path'||q.state==='leap'||q.state==='scream'||q.hold||q.type==='sc'||sh&&q.state==='lie')continue;const d=Math.hypot(q.x-x,q.z-z);if(q.state==='lie'){if(d<r*.5)q.rs=q.rs||.01;continue}
+    if(d<r&&!(q.d<2.6&&q.state!=='idle')){
+      const spread=q.type==='ls'?.3:.9;
+      q.lure={x:x+rnd(-spread,spread),z:z+rnd(-spread,spread),ox:x,oz:z,t:rnd(17,21)};
+      q.lh=q.hits;q.state='walk';q.dv=null;if(!q.voice){q.voice=.8;this.ev.push({k:'moan',z:q,d:q.d})}
+    }}}
   alive(){let n=0;for(const z of this.list)if(!z.dead)n++;return n}
   // the stairwell as one line from the yard door to the third floor; walkers follow it when they cannot see the player
   s2p(s){const L=this.line,k=Math.max(0,Math.min(L.length-1.001,s)),i=k|0,f=k-i;return[L[i][0]+(L[i+1][0]-L[i][0])*f,L[i][1]+(L[i+1][1]-L[i][1])*f,L[i][2]+(L[i+1][2]-L[i][2])*f]}
   near(x,y,z){const L=this.line;let b=1e9,r=0;for(let i=0;i<L.length-1;i++)for(let k=0;k<8;k++){const f=k/8,a=L[i],c=L[i+1],d=(a[0]+(c[0]-a[0])*f-x)**2+((a[1]+(c[1]-a[1])*f-y)*2.5)**2+(a[2]+(c[2]-a[2])*f-z)**2;if(d<b){b=d;r=i+f}}return r}
   update(dt,p,now){this.fr0=(this.fr0||0)+1;this.pl=p;
+    const fire=this.fires?.length;
+    if(fire||this.nav?.flames?.length)this.nav?.setFires(this.fires);
     for(let n=this.list.length-1;n>=0;n--){const z=this.list[n];z.t+=dt;z.st+=dt;const dx=p.x-z.x,dz=p.z-z.z,dy=p.gy-z.y-(z.hop||0),ad=Math.abs(dy),d=Math.hypot(dx,dz,ad<1.7?Math.max(0,ad-.95)*2:ad*2);z.d=d;
       if(!z.dead&&z.burn>0){z.burn-=dt;z.hp-=dt*(z.type==='br'?55:30);this.ev.push({k:'burn',z,d});if(z.hp<=0){this.kill(z,{x:0,z:0},'chest',.4);this.ev.push({k:'burnt',z,d})}}z.scd-=dt;
       if(z.dead){z.dead+=dt;this.fallStep(z,dt)}
       else if(z.state==='lie'){this.lie(z,dt,d)}
-      else if(z.state==='idle'){z.vx=z.vz=0;this.anim(z,dt,0);this.go(z,dt,1);z.head=0;if(!z.hold&&(z.type==='ls'?d<.95||p.noise>d&&ad<2.4&&!p.dead:z.on?.(z,d))){z.state='walk';if(z.type==='ls')z.lure={x:p.x,z:p.z,t:5};this.ev.push({k:'moan',z,d,loud:1})}else if((z.moan-=dt)<0){z.moan=rnd(3,6);this.ev.push({k:'moan',z,d})}}
+      else if(z.state==='idle'){z.vx=z.vz=0;this.anim(z,dt,0);this.go(z,dt,1);z.head=0;if(!z.hold&&(z.type==='ls'?d<.95||p.noise>d&&ad<2.4&&!p.dead:z.on?.(z,d))){z.state='walk';if(z.type==='ls')listen(z,p);z.voice=.8;this.ev.push({k:'moan',z,d,loud:1})}else if((z.moan-=dt)<0){z.moan=rnd(3,6);z.voice=.8;this.ev.push({k:'moan',z,d})}}
       else if(z.state==='path')this.follow(z,dt);
       else{
         z.cd-=dt;z.stag=Math.max(0,z.stag-dt);let sp=z.crawl?.42:z.spd*(z.legs?.62:1);z.want=0;
         const turn=(want,k)=>{let da=((want-z.yaw+Math.PI)%6.2832+6.2832)%6.2832-Math.PI;z.yaw+=clamp(da,-dt*k,dt*k);return da};
-        if(z.state==='leap'){const u=z.st;if(u<.20){z.gx=z.gz=0;turn(Math.atan2(dx,dz),14);z.lp=u/.2;z.lt2=.05*z.lp;z.lv=null}else if(u<.66){z.lv??=[dx/d,dz/d];const w=(u-.2)/.46;z.gx=z.lv[0]*7.6;z.gz=z.lv[1]*7.6;z.vx=z.gx;z.vz=z.gz;z.hop=Math.sin(w*Math.PI)*.34+Math.max(0,Math.min(1.5,p.gy-z.y))*Math.sin(Math.min(1,w*1.15)*Math.PI*.5);z.lp=1;z.lt2=.12+w*.62;if(!z.did&&d<1.02){z.did=true;this.ev.push({k:'bite',z,d});z.st=.66}}else{z.hop=0;z.lp=Math.max(0,1-(u-.66)/.4);z.lt2=.74+(u-.66)*.3;z.gx*=.8;z.gz*=.8;if(u>1.15){z.state='walk';z.cd=rnd(.9,1.6);z.back=rnd(.4,.9);z.bs2=rnd(-1.1,1.1)}}}
+        if(z.state==='leap'){const u=z.st;if(u<.20){z.gx=z.gz=0;turn(Math.atan2(dx,dz),14);z.lp=u/.2;z.lt2=.05*z.lp;z.lv=null}else if(u<.66){z.lv??=[dx/(d||1),dz/(d||1)];const w=(u-.2)/.46;z.gx=z.lv[0]*7.6;z.gz=z.lv[1]*7.6;z.vx=z.gx;z.vz=z.gz;z.hop=Math.sin(w*Math.PI)*.34+Math.max(0,Math.min(1.5,p.gy-z.y))*Math.sin(Math.min(1,w*1.15)*Math.PI*.5);z.lp=1;z.lt2=.12+w*.62;if(!z.did&&d<1.02&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z)){z.did=true;this.ev.push({k:'bite',z,d});z.st=.66}}else{z.hop=0;z.lp=Math.max(0,1-(u-.66)/.4);z.lt2=.74+(u-.66)*.3;z.gx*=.8;z.gz*=.8;if(u>1.15){z.state='walk';z.cd=rnd(.9,1.6);z.back=rnd(.4,.9);z.bs2=rnd(-1.1,1.1)}}}
         if(z.state==='scream'){turn(Math.atan2(dx,dz),4);z.yell+=((z.st<1.9?1:0)-z.yell)*(1-Math.exp(-dt*6));if(z.st>2.5){z.state='walk';z.yell=0;z.scd=19;const f=z.onEnd;z.onEnd=null;f?.()}}
         if(z.state==='walk'){
-          if(z.type==='ls'){if(p.noise>d*.9&&ad<2.4&&!p.dead)z.lure=d<1.45?null:{x:p.x,z:p.z,t:5};else if(!z.lure&&d>1.5){z.state='idle';z.st=0}}
+          const blind=z.type==='ls';
+          if(blind){if(p.noise>d*.9&&ad<2.4&&!p.dead){if(d<1.45)z.lure=null;else listen(z,p)}else if(!z.lure&&d>1.5){z.state='idle';z.st=0}}
           if(z.type==='sc'&&z.scd<=0&&d<22&&!z.lure){z.state='scream';z.st=0;this.ev.push({k:'yell',z,d})}
-          const L=z.lure;if(L){L.t-=dt;const lx=L.x-z.x,lz=L.z-z.z,ld=Math.hypot(lx,lz);if(d<1.5||z.hits>(z.lh??0))z.lure=null;else if(L.t<0){z.lure=null;if(d>6||!z.on)z.state='idle'}else if(ld<.7){sp=0;v1.set(Math.sin(z.yaw+Math.sin(z.t*.8)*.02),0,Math.cos(z.yaw+Math.sin(z.t*.8)*.02))}else if(this.w.clearLine(z.x,z.y,z.z,L.x,z.y,L.z)&&this.w.walkLine(z.x,z.z,L.x,L.z)||!this.nav?.dir(z.type==='ls'?'p':'lure',z.x,z.z,v1))v1.set(lx,0,lz).normalize();z.lh=z.hits}
-          if(z.lure);else if(Math.abs(dy)<(this.way?.7:1.5)&&d<(this.nav?16:9)&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z)&&(!this.nav||d<1.5||this.w.walkLine(z.x,z.z,p.x,p.z))){v1.set(dx,0,dz).normalize();
+          const L=z.lure;
+          if(L){
+            L.t-=dt;
+            if(z.hits>z.lh||d<(blind?.95:1.5)&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z))z.lure=null;
+            else if(L.t<0){z.lure=null;if(blind||z.on&&d>6)z.state='idle'}
+            z.lh=z.hits
+          }
+          const blocked=fire&&z.type!=='br'&&crossesFire(this.fires,z,z.lure||p);
+          if(z.state==='idle'){sp=0;v1.set(Math.sin(z.yaw),0,Math.cos(z.yaw))}
+          else if(z.lure){
+            const lx=L.x-z.x,lz=L.z-z.z;
+            if(lx*lx+lz*lz<.49){sp=0;v1.set(Math.sin(z.yaw),0,Math.cos(z.yaw))}
+            else if(!blocked&&this.w.clearLine(z.x,z.y,z.z,L.x,z.y,L.z)&&this.w.walkLine(z.x,z.z,L.x,L.z)||!this.nav?.soundDir(L,z.x,z.z,v1))v1.set(lx,0,lz).normalize()
+          }
+          else if(!blocked&&Math.abs(dy)<(this.way?.7:1.5)&&d<(this.nav?16:9)&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z)&&(!this.nav||d<1.5||this.w.walkLine(z.x,z.z,p.x,p.z))){v1.set(dx,0,dz).normalize();
             if(z.run){z.see=1;if(d>3.1&&d<11){const a=Math.sin(z.t*1.9+z.ph)*.75;v1.applyAxisAngle(UP,a)}if(d<3.5&&d>1.25&&z.cd<=0&&z.stag<=0){z.state='leap';z.st=0;z.did=false;this.ev.push({k:'scream',z,d})}if(z.back>0){z.back-=dt;v1.set(-dx,0,-dz).normalize().applyAxisAngle(UP,z.bs2)}}}
           else if(this.nav){if(!this.nav.dir('p',z.x,z.z,v1))v1.set(dx,0,dz).normalize()}
           else if(this.way?.dir(z.x,z.z,z.y,v1));
@@ -91,11 +129,12 @@ export class Horde{
           for(const o of this.list)if(o!==z&&!o.dead&&Math.abs(o.y-z.y)<1){const ax=z.x-o.x,az=z.z-o.z,l=Math.hypot(ax,az);if(l<.6&&l>1e-3){const k=(.6-l)*1.4;v1.x+=ax/l*k;v1.z+=az/l*k}}
           // caught on something: step aside for a moment
           if((z.sc=(z.sc||0)-dt)<0){z.sc=.9;if(sp>.3&&d>1.5&&!(z.lure&&Math.hypot(z.lure.x-z.x,z.lure.z-z.z)<.9)&&Math.hypot(z.x-(z.sx??1e9),z.z-(z.sz??1e9))<.22)z.dv=[rnd(.9,1.9)*(Math.random()<.5?-1:1),.8];z.sx=z.x;z.sz=z.z}if(z.dv){v1.applyAxisAngle(UP,z.dv[0]);if((z.dv[1]-=dt)<0)z.dv=null}
+          if(blocked)z.stk=0; // waiting at a blocked lane is intentional, no offscreen unsticking
           const da=turn(Math.atan2(v1.x,v1.z),z.run?7:4);sp*=clamp(1.15-Math.abs(da)*.55,.25,1)*(z.stag>0?.12:1);if(!z.lure&&(d<1.02||z.type==='sc'&&d<9)&&!(z.back>0))sp=0;
-          z.want=sp;if(!z.lure&&d<(z.crawl?1.12:1.3)&&(d<.95||this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z))&&z.cd<=0&&z.stag<=0){z.state='hit';z.st=0;z.did=false;this.strike(z);this.ev.push({k:'swipe',z,d})}
-        }else if(z.state==='hit'){z.push=z.crawl?0:smooth(.08,.26,z.st)*smooth(.60,.42,z.st)*(d>.8?1.15:.2);turn(Math.atan2(dx,dz),5);if(z.st>.46&&!z.did){z.did=true;if(d<1.55&&z.stag<=0)this.ev.push({k:'bite',z,d})}if(z.st>1.02){z.state='walk';z.cd=rnd(.3,.8)}}
+          z.want=sp;if(!z.lure&&d<(z.crawl?1.12:1.3)&&z.cd<=0&&z.stag<=0&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z)){z.state='hit';z.st=0;z.did=false;this.strike(z);this.ev.push({k:'swipe',z,d})}
+        }else if(z.state==='hit'){z.push=z.crawl?0:smooth(.08,.26,z.st)*smooth(.60,.42,z.st)*(d>.8?1.15:.2);turn(Math.atan2(dx,dz),5);if(z.st>.46&&!z.did){z.did=true;if(d<1.55&&z.stag<=0&&this.w.clearLine(z.x,z.y,z.z,p.x,p.gy,p.z))this.ev.push({k:'bite',z,d})}if(z.st>1.02){z.state='walk';z.cd=rnd(.3,.8)}}
         this.anim(z,dt,z.state==='walk'?z.want:0);this.go(z,dt,z.state==='leap'?0:1);{const x=z.x-p.x,q=z.z-p.z,l=Math.hypot(x,q)||1,m=z.crawl?.8:.84;if(l<m&&Math.abs(dy)<1&&!(p.dead)){const k=(m-l)*Math.min(1,dt*9)/l;v2.set(z.x+x*k,0,z.z+q*k);this.w.push(v2,.26,z.y);z.x=v2.x;z.z=v2.z}}
-        const g=this.w.groundY(z.x,z.z,z.y);z.y+=clamp(g-z.y,-dt*3.2,dt*3.2);z.moan-=dt;if(z.moan<0){z.moan=rnd(3.5,9);this.ev.push({k:'moan',z,d})}}
+        const g=this.w.groundY(z.x,z.z,z.y);z.y+=clamp(g-z.y,-dt*3.2,dt*3.2);z.moan-=dt;if(z.moan<0){z.moan=rnd(3.5,9);z.voice=.8;this.ev.push({k:'moan',z,d})}}
       if(d<16&&(z.lt=(z.lt||0)-dt)<0){z.lt=.12;this.w.light(z.mat.userData.sh,z.x,z.y+1.1,z.z,.35)}
       if(!z.dead){z.m.position.set(z.x,z.y+(z.hop||0),z.z);z.m.rotation.set(0,z.yaw,0,'YXZ');
         // joint speeds, so that a body falls the way it was moving
@@ -108,7 +147,15 @@ export class Horde{
   // move by what the recording did with the feet on the floor
   go(z,dt,k){const c=Math.cos(z.yaw),s=Math.sin(z.yaw),g=z.grow,f=(ra[1]*g+(z.push||0))*k,l=ra[0]*g*k,e=Math.exp(-dt*7);z.push=0;z.kx*=e;z.kz*=e;
     if(k){z.vx=l*c+f*s;z.vz=-l*s+f*c}else{z.vx=lerp(z.vx,z.gx||0,1-Math.exp(-dt*7));z.vz=lerp(z.vz,z.gz||0,1-Math.exp(-dt*7))}
-    z.x+=(z.vx+z.kx)*dt;z.z+=(z.vz+z.kz)*dt;v2.set(z.x,0,z.z);this.w.push(v2,.26,z.y);z.x=v2.x;z.z=v2.z}
+    v2.set(z.x+(z.vx+z.kx)*dt,0,z.z+(z.vz+z.kz)*dt);this.w.push(v2,.26,z.y);
+    // Keep inertial steps on the cool side. Those caught by the throw can still flee.
+    if(this.fires?.length&&z.type!=='br')for(const f of this.fires){
+      const dist=(v2.x-f.x)**2+(v2.z-f.z)**2;
+      if(dist<2.38**2&&Math.abs(z.y-f.y)<2.2&&dist<(z.x-f.x)**2+(z.z-f.z)**2){
+        z.stk=0;z.mw=0;return
+      }
+    }
+    z.x=v2.x;z.z=v2.z}
   // the arms go for the player
   strike(z){const a=Math.random();z.ov=z.crawl?{n:'hook',a:.35,b:1.25,k:1,m:'up',w:.8}:a<.5?{n:'smash',a:.05,b:1.24,k:1.12,m:'up',w:1}:a<.8?{n:'hook',a:.12,b:1.45,k:1.3,m:'up',w:1}:{n:'reach',a:0,b:1.0,k:1,m:'up',w:1,lun:1};z.ov.t=z.ov.a;z.ov.mir=Math.random()<.5}
   fade(z,d){z.fq.set(z.lq);z.fy=z.ly;z.ft=z.fd=d}
@@ -128,14 +175,21 @@ export class Horde{
     // on top of the recording: blows, tremor, the lunge
     const jit=Math.max(0,Math.sin(t*2.3+z.ph)*Math.sin(t*.71)-.62)*1.6,add=(B,x,y,w)=>{e1.set(x,y,w,'XYZ');B.quaternion.multiply(q1.setFromEuler(e1))};
     add(b.hips,lun*.10,0,0);add(b.spine,z.imp[0]*.6+lun*.30,z.imp[1]*.7,z.imp[2]*.5);add(b.chest,z.imp[0]+lun*.26+Math.sin(t*1.7)*.02,z.imp[1],z.imp[2]*.5);add(b.neck,z.imp[3]*.7,0,Math.sin(t*19)*jit*.07);add(b.head,z.imp[3]+Math.sin(t*13)*jit*.06,Math.sin(t*15+1)*jit*.05,Math.sin(t*17)*jit*.08);
-    // eyes on the player, otherwise the head wanders
-    if(z.d<24){const p=this.pl,al=z.state!=='idle'&&!z.lure&&z.state!=='path'&&z.d<11;if((z.gl-=dt)<0){z.gl=rnd(.8,3.4);const a=rnd(-.9,.9),e=rnd(-.45,.25);z.gp=[Math.sin(a),e,Math.cos(a)]}
-      if(al){const dx=p.x-z.x,dz=p.z-z.z,l=Math.hypot(dx,dz)||1,cy=Math.cos(z.yaw),sy=Math.sin(z.yaw),h=(p.gy+(p.eyeH||1.62)-.12-(z.y+(z.crawl?.55:1.5)))/l;v1.set((dx*cy-dz*sy)/l,clamp(h,-1,1),(dx*sy+dz*cy)/l).normalize()}else v1.set(...(z.gp||[0,0,1])).normalize();
-      z.gd.lerp(v1,1-Math.exp(-dt*(al?6:2))).normalize();z.gw+=((al?.85:z.state==='idle'?.35:.25)-z.gw)*(1-Math.exp(-dt*3));v3.copy(z.gd);gaze(b,v3,z.gw,1.15)}
+    // A distracted head turns to the sound first, then searches around its source.
+    if(z.d<24){const p=this.pl,L=z.lure,al=z.state!=='idle'&&!L&&z.state!=='path'&&z.d<11;
+      const track=L&&(L.x-z.x)**2+(L.z-z.z)**2>.8;
+      if(al||track){const target=track?L:p,dx=target.x-z.x,dz=target.z-z.z,l=Math.hypot(dx,dz)||1,cy=Math.cos(z.yaw),sy=Math.sin(z.yaw),h=track?-.14:(p.gy+(p.eyeH||1.62)-.12-(z.y+(z.crawl?.55:1.5)))/l;v1.set((dx*cy-dz*sy)/l,clamp(h,-1,1),(dx*sy+dz*cy)/l).normalize()}
+      else{if((z.gl-=dt)<0||!z.gp){z.gl=rnd(.8,3.4);const a=rnd(-.9,.9),e=rnd(-.45,.25);z.gp=[Math.sin(a),e,Math.cos(a)]}v1.set(...z.gp).normalize()}
+      z.gd.lerp(v1,1-Math.exp(-dt*(al||track?6:2))).normalize();z.gw+=((al?.85:track?.70:L?.55:z.state==='idle'?.35:.25)-z.gw)*(1-Math.exp(-dt*3));v3.copy(z.gd);gaze(b,v3,z.gw,1.15)}
     // hands go for the player, wherever the back is bent
     if(!z.crawl&&z.d<6&&z.state!=='path'){const ok=o?smooth(o.a,o.a+.22,o.t)*smooth(o.b,o.b-.3,o.t):0,rr=z.lp?0:z.reach;if(ok>.02||rr>.05||z.lp>0){const p=this.pl,g=1/z.grow,cy=Math.cos(z.yaw),sy=Math.sin(z.yaw),dx=(p.x-z.x)*g,dz=(p.z-z.z)*g,X=dx*cy-dz*sy,Z=Math.max(.35,dx*sy+dz*cy),Y=(p.gy+(p.eyeH||1.62)-.24-z.y-(z.hop||0))*g,wv=Math.sin(t*2.7+z.ph)*.07;
       for(const q of['l','r']){const m=z.arms==='arms'||z.arms[0]===q?1:.0,wt=Math.max(rr*m*.8,ok*(o&&(o.n==='reach'||(q==='r')===o.mir)?.85:.35),z.lp*.8);if(wt>.02){v3.set(X+(q==='l'?.15:-.15),Y+(q==='l'?wv:-wv),Z);grasp(b,q,v3,wt)}}}}
-    b.jaw.rotation.x=.10+.09*Math.sin(t*1.9+z.ph)+near*.14+(o?.42*smooth(o.a,o.a+.25,o.t):0)+(z.lp||0)*.4+z.yell*.65;if(z.yell>.01){add(b.spine,-.10*z.yell,0,0);add(b.chest,-.26*z.yell,0,0);add(b.neck,-.22*z.yell,0,0);add(b.head,-.30*z.yell+Math.sin(t*31)*.03*z.yell,0,0)}
+    // Close the jaw over the last part of a strike instead of snapping shut in one frame.
+    if(z.voice>0)z.voice=Math.max(0,z.voice-dt);
+    const call=z.voice?clamp(Math.min((.8-z.voice)*7,z.voice*3),0,1):0;
+    const bite=o?smooth(o.a,o.a+.25,o.t)*smooth(o.b,o.b-.3,o.t):0;
+    b.jaw.rotation.x=Math.min(.82,.08+.065*Math.sin(t*1.9+z.ph)+near*.09+Math.max(call*.26,bite*.43,(z.lp||0)*.4,z.yell*.65));
+    if(z.yell>.01){add(b.spine,-.10*z.yell,0,0);add(b.chest,-.26*z.yell,0,0);add(b.neck,-.22*z.yell,0,0);add(b.head,-.30*z.yell+Math.sin(t*31)*.03*z.yell,0,0)}
     // feet find the steps and the kerbs
     if(z.d<16&&!z.crawl&&!(z.hop>0)){const cy=Math.cos(z.yaw),sy=Math.sin(z.yaw),gr=z.grow,F=q=>{ankle(b,q,v2);const x=v2.x*gr,w=v2.z*gr+.05;return clamp((this.w.groundY(z.x+x*cy+w*sy,z.z-x*sy+w*cy,z.y+.1)-z.y)/gr,-.34,.34)},k=1-Math.exp(-dt*14);z.fl+=(F('l')-z.fl)*k;z.fr+=(F('r')-z.fr)*k;const dr=Math.min(0,z.fl,z.fr);z.drop+=(dr-z.drop)*k;
       if(Math.abs(z.fl)>.006||Math.abs(z.fr)>.006){b.hips.position.y+=z.drop;leg(b,'l',z.fl,z.drop);leg(b,'r',z.fr,z.drop)}}
@@ -165,8 +219,9 @@ export class Horde{
     for(const z of this.list){if(z.dead&&z.dead>40)continue;const ex=z.x-o.x,ez=z.z-o.z,al=ex*d.x+ez*d.z,pe=ex*ex+ez*ez-al*al;if(pe>2.6||al<-1)continue;const b=z.b;z.m.updateMatrixWorld(true);
       seg(z,b.head,null,.128,'head');seg(z,b.chest,b.neck,.185,'chest');seg(z,b.hips,b.chest,.17,'gut');seg(z,b.lHp,b.lKn,.095,'leg');seg(z,b.lKn,b.lAn,.075,'leg');seg(z,b.rHp,b.rKn,.095,'leg');seg(z,b.rKn,b.rAn,.075,'leg');seg(z,b.lSh,b.lEl,.065,'arm');seg(z,b.rSh,b.rEl,.065,'arm');seg(z,b.lEl,b.lWr,.055,'arm');seg(z,b.rEl,b.rWr,.055,'arm')}
     return best}
-  damage(h,dir,pt){const z=h.z,M=h.mul??{head:4.2,chest:1,gut:.8,leg:.5,arm:.4}[h.part],dmg=(h.dmg||30)*M*(z.type==='br'&&!h.heavy?.55:1);if(z.type==='ls'&&this.pl)z.lure={x:this.pl.x,z:this.pl.z,t:5};
+  damage(h,dir,pt){const z=h.z,M=h.mul??{head:4.2,chest:1,gut:.8,leg:.5,arm:.4}[h.part],dmg=(h.dmg||30)*M*(z.type==='br'&&!h.heavy?.55:1);
     z.m.worldToLocal(v1.copy(pt));const H=z.mat.userData.hit.value[z.hits++&3];
+    if(z.type==='ls'&&this.pl&&!z.dead)listen(z,this.pl);
     const rest={head:[0,z.hy,.05],chest:[0,1.30,.08],gut:[0,1.08,.08],leg:[.1*(v1.x>0?1:-1),.6,.05],arm:[.36*(v1.x>0?1:-1),1.2,0]}[h.part];H.set(h.part==='leg'||h.part==='arm'?rest[0]:clamp(v1.x,-.15,.15),h.part==='head'?z.hy:h.part==='chest'?clamp(v1.y,1.18,1.42):rest[1],v1.z<0?-.09:rest[2],h.part==='head'?.10:.13);
     const lk=part=>({head:3,chest:1,gut:0,leg:v1.x>0?8:14,arm:v1.x>0?5:11})[part];if(z.dead){if(z.rag){const k=lk(h.part);z.rag.hit(k,dir.x*2.4,.7,dir.z*2.4);z.settle=0;z.rag.t=Math.min(z.rag.t,2)}return false}
     const lx=Math.cos(z.yaw)*dir.x-Math.sin(z.yaw)*dir.z,lz=Math.sin(z.yaw)*dir.x+Math.cos(z.yaw)*dir.z,k=h.part==='head'?1.5:1;

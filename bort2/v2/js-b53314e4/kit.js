@@ -30,7 +30,8 @@ export function kit(E,dir){
   // whoever cannot get through for long is set a few steps further along the way while nobody looks
   const f=new THREE.Vector3(),d=new THREE.Vector3();
   K.stuck=()=>{for(const z of H().list){if(z.dead||z.state!=='walk'||z.lure||z.d<2.2){z.stk=0;continue}if(z.k0===undefined||Math.hypot(z.x-z.k0,z.z-z.k1)>.8){z.k0=z.x;z.k1=z.z;z.stk=0;continue}if((z.stk+=.3)<4.5)continue;E.cam.getWorldDirection(f);d.set(z.x-P.x,0,z.z-P.z).normalize();if(d.dot(f)>.45&&W().clearLine(z.x,z.y,z.z,P.x,P.gy,P.z))continue;let x=z.x,q=z.z;for(let i=0;i<9;i++){if(!K.nav.dir('p',x,q,d))break;x+=d.x*.25;q+=d.z*.25}const c=K.nav.cell(x,q);if(c>=0&&!K.nav.b[c]&&Math.hypot(x-P.x,q-P.z)>2){z.x=x;z.z=q;z.y=W().groundY(x,q,z.y)}z.stk=0;z.k0=undefined}};
-  K.ways=()=>field(K.grid,(x,z)=>W().groundY(x,z,0),1);
+  // Ignore single slivers of pavement between car corners, but keep narrow school doors.
+  K.ways=()=>field(K.grid,(x,z)=>W().groundY(x,z,0),E.CN===4?2:1);
   K.radio=(f)=>{const s=new THREE.Object3D();s.position.set(.20,-.44,-.20);E.cam.add(s);snd.play('pocket',.7);V().take({src:s,n:'radio',pose:'box',grip:GR.radio,hold:{p:[.10,-.165,-.33],r:[-.10,-.22,-.10]},to:'hold',up(){f()},done(){E.cam.remove(s)}})};
   K.glow=(size,r,g,b)=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),q=x.createRadialGradient(32,32,1,32,32,32);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.22,`rgba(${r},${g},${b},.5)`);q.addColorStop(1,`rgba(${r},${g},${b},0)`);x.fillStyle=q;x.fillRect(0,0,64,64);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));s.scale.set(size,size,1);E.scene.add(s);return s};
   return K}

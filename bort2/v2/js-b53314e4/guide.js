@@ -33,24 +33,30 @@ export class Guide{
     const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),r=x.createRadialGradient(32,32,1,32,32,32);r.addColorStop(0,'rgba(255,255,255,.95)');r.addColorStop(.16,'rgba(255,255,255,.42)');r.addColorStop(.45,'rgba(255,255,255,.12)');r.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=r;x.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);this.hal=[];for(let i=0;i<8;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false,toneMapped:false}));s.visible=false;s.renderOrder=40;E.scene.add(s);this.hal.push(s)}}
   // target: null, an id of a thing, [x,yb,y], {foe:1} or a function that gives one of them
   target(){const{G}=this.E;let w=G.way,n=0;while(typeof w==='function'&&n++<4)w=w();if(!w)return null;if(typeof w==='string'){const i=this.E.items.find(i=>i.id===w);return i&&i.r<1e8?{x:i.x,y:i.y,z:i.z,i}:null}
+    if(w.throwAt){
+      // Aim at a spot to the side. Compensate for the arc of the bottle.
+      const [x,yb]=w.throwAt,z=-yb,{P,world}=this.E,d=Math.hypot(P.x-x,P.z-z);
+      const t=Math.max(0,d-.45)/12.5;
+      return{x,z,y:world.groundY(x,z,P.gy)+4.9*t*t-2.6*t+.12,throwAt:true,far:'Бросок'};
+    }
     if(w.pt)return{x:w.pt.x,y:w.pt.y+1.75,z:w.pt.z,foe:1};if(w.foe){const{P,horde}=this.E;let b=null,bd=1e9;for(const z of horde.list){if(z.dead||z.state==='idle'||z.state==='lie')continue;const d=Math.hypot(z.x-P.x,z.z-P.z)+Math.abs(z.y-P.gy)*2;if(d<bd){bd=d;b=z}}return b?{x:b.x,y:b.y+1.75,z:b.z,foe:1}:null}
     const[x,yb,y,far]=w;return{x,z:-yb,y:(y??this.E.world.groundY(x,-yb,0)+1.3),far}}
-  reset(){this.fix=null;this.path=null;this.tm=9;this.lost=0;this.hid=1;this.lv={}}
+  reset(){$('nav').className='';this.T=null;this.fix=null;this.path=null;this.tm=9;this.lost=0;this.hid=1;this.lv={}}
   // what glows for this thing
   objs(i){const D=this.E.dyn;if(i.hl!==undefined)return[].concat(i.hl||[]).map(n=>D[n]).filter(Boolean);let b=null,bd=.75;for(const k in D){const o=D[k];if(!o.userData.hi||!o.visible)continue;const d=Math.hypot(o.position.x-i.x,(o.position.y-i.y)*.6,o.position.z-i.z);if(d<bd){bd=d;b=o}}return b?[b]:[]}
   step(dt){const{E}=this,{P,G,cam}=E,play=G.state==='play'&&!P.dead,quiet=!play||G.cam||document.body.classList.contains('ph');this.t+=dt;this.tm+=dt;
     if(this.tm>.2){this.tm=0;const T=this.T=play?this.target():null;this.path=null;this.len=0;if(T&&!T.foe&&!T.far&&this.way){const k=T.x.toFixed(1)+','+T.z.toFixed(1)+','+T.y.toFixed(1);if(k!==this.fix){this.fix=k;this.ok=this.way.set(T.x,T.z,T.i?T.y-.5:T.y-1.2)}if(this.ok)this.path=this.way.path(P.x,P.z,P.gy)}
       if(T){const p=this.path;if(p&&p.length>1){let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i][0]-p[i-1][0],p[i][2]-p[i-1][2]);const e=p[p.length-1],g=Math.hypot(T.x-e[0],T.z-e[2]);this.len=L+g;
           // the furthest point in sight, never closer than a few steps
-          if(p.length===2||L<2.6)this.m.set(T.x,T.y+(T.i?.30:0),T.z);else{let a=Math.max(3.2,Math.hypot(p[1][0]-p[0][0],p[1][2]-p[0][2])),i=1;for(;i<p.length;i++){const s=Math.hypot(p[i][0]-p[i-1][0],p[i][2]-p[i-1][2]);if(a<=s+1e-4||i===p.length-1){const u=cl(a/(s||1),0,1);this.m.set(p[i-1][0]+(p[i][0]-p[i-1][0])*u,p[i-1][1]+(p[i][1]-p[i-1][1])*u+1.3,p[i-1][2]+(p[i][2]-p[i-1][2])*u);break}a-=s}}}
+          if(p.length===2||L<(E.CN===4?1.2:2.6))this.m.set(T.x,T.y+(T.i?.30:0),T.z);else{let a=Math.max(E.CN===4?.85:3.2,Math.hypot(p[1][0]-p[0][0],p[1][2]-p[0][2])),i=1;for(;i<p.length;i++){const s=Math.hypot(p[i][0]-p[i-1][0],p[i][2]-p[i-1][2]);if(a<=s+1e-4||i===p.length-1){const u=cl(a/(s||1),0,1);this.m.set(p[i-1][0]+(p[i][0]-p[i-1][0])*u,p[i-1][1]+(p[i][1]-p[i-1][1])*u+(E.CN===4?1:1.3),p[i-1][2]+(p[i][2]-p[i-1][2])*u);break}a-=s}}}
         else{this.len=Math.hypot(T.x-P.x,T.z-P.z);this.m.set(T.x,T.y+(T.i?.30:0),T.z)}
-        if(this.hid||this.p.distanceTo(this.m)>60)this.p.copy(this.m)}this.scan()}
+        if(this.hid||this.p.distanceTo(this.m)>60||!!T.throwAt!==this.wasThrow)this.p.copy(this.m);this.wasThrow=!!T.throwAt}this.scan()}
     this.mark(dt,quiet);this.glow(dt,quiet);if((this.mt=(this.mt||0)+dt)>.045){this.mt=0;this.draw(quiet)}}
   mark(dt,quiet){const{E,T}=this,{P,G,cam}=E,e=$('nav'),on=this.on&&T&&!quiet&&!P.lock&&$('goal').textContent;if(!on){if(!this.hid){this.hid=1;e.className=''}return}
     this.p.lerp(this.m,1-Math.exp(-dt*(T.foe?14:5)));const w=innerWidth,h=innerHeight,v=this.v.copy(this.p).applyMatrix4(cam.matrixWorldInverse),a=Math.atan2(v.x,-v.z),rx=w/2-Math.min(92,w*.13),ry=h/2-Math.min(84,h*.17),cx=w/2,cy=h*.47;let sx,sy,out=0;const D=Math.hypot(v.x,v.z);
     if(v.z<-.2){const q=this.v2.copy(this.p).project(cam);sx=(q.x*.5+.5)*w;sy=(.5-q.y*.5)*h}else{sx=cx+Math.sign(a||1)*w*2;sy=cy+h*.1}
     let dx=(sx-cx)/rx,dy=(sy-cy)/ry;if(Math.abs(a)>1.2){dx=Math.sign(a||1);dy=cl((Math.abs(a)-1.2)*.55,0,.9)}const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;sx=cx+dx*rx;sy=cy+dy*ry;out=1;const B=this.pad();if(B&&sx>B.x-34&&sy>B.y-52)sy=B.y-52}
-    const up_=T.i&&!out&&this.len<9,near=T.i&&E.focus===T.i||!T.i&&!T.foe&&this.len<1.2,c='on'+(out?' out':'')+(T.foe?' foe':'')+(near||T.foe&&!out?' near':'')+(up_?' it':'');if(e.className!==c)e.className=c;this.hid=0;const up=T.i&&!out&&this.len<9?1:0;this.up=(this.up||0)+(up-(this.up||0))*.2;e.style.transform=`translate(${sx.toFixed(1)}px,${(sy-this.up*26).toFixed(1)}px)`;if(out)$('nava').style.transform=`rotate(${Math.atan2(dy*ry,dx*rx).toFixed(3)}rad)`;
+    const up_=T.i&&!out&&this.len<9,near=T.i&&E.focus===T.i||!T.i&&!T.foe&&this.len<1.2,c='on'+(out?' out':'')+(T.foe?' foe':'')+(T.throwAt?' throw':'')+(near||T.foe&&!out?' near':'')+(up_?' it':'');if(e.className!==c)e.className=c;this.hid=0;const up=T.i&&!out&&this.len<9?1:0;this.up=(this.up||0)+(up-(this.up||0))*.2;e.style.transform=`translate(${sx.toFixed(1)}px,${(sy-this.up*26).toFixed(1)}px)`;if(out)$('nava').style.transform=`rotate(${Math.atan2(dy*ry,dx*rx).toFixed(3)}rad)`;
     const s=T.foe?'':T.far?T.far:this.len<1.5?'':Math.round(this.len)+' м';if(this.txt!==s)$('navd').textContent=this.txt=s}
   // the corner under the thumb: an edge mark stays above the buttons
   pad(){const k=innerWidth+'x'+innerHeight;if(this.pk!==k||this.t-(this.pt||0)>2){this.pk=k;this.pt=this.t;let x=1e9,y=1e9;for(const n of['fire','rel','swp','aim','jmp','bot','med']){const e=$(n);if(!e||!e.offsetWidth)continue;const r=e.getBoundingClientRect();x=Math.min(x,r.left);y=Math.min(y,r.top)}this.pb=x<1e8?{x,y}:null}return this.pb}
@@ -75,6 +81,6 @@ export class Guide{
     x.restore();
     if(this.T&&!this.T.foe){let[a,b]=at(this.T.x,this.T.z);const d=Math.hypot(a-h,b-h),m=h-7*u;if(d>m){// off the map: the rim shows where the route leaves
         let q=null;if(p)for(let i=1;i<p.length&&!q;i++){const A=at(p[i-1][0],p[i-1][2]),B=at(p[i][0],p[i][2]);if(Math.hypot(B[0]-h,B[1]-h)<=m)continue;let lo=0,hi=1;for(let t=0;t<12;t++){const c=(lo+hi)/2;Math.hypot(A[0]+(B[0]-A[0])*c-h,A[1]+(B[1]-A[1])*c-h)>m?hi=c:lo=c}q=[A[0]+(B[0]-A[0])*lo,A[1]+(B[1]-A[1])*lo]}[a,b]=q||[h+(a-h)/d*m,h+(b-h)/d*m]}
-      const w=5.2*u;x.beginPath();x.moveTo(a,b-w);x.lineTo(a+w,b);x.lineTo(a,b+w);x.lineTo(a-w,b);x.closePath();x.fillStyle='#f08ab4';x.fill();x.lineWidth=1.6*u;x.strokeStyle='#fff';x.stroke()}
+      const w=5.2*u;x.beginPath();if(this.T.throwAt)x.arc(a,b,w,0,2*Math.PI);else{x.moveTo(a,b-w);x.lineTo(a+w,b);x.lineTo(a,b+w);x.lineTo(a-w,b);x.closePath()}x.fillStyle=this.T.throwAt?'#e99c36':'#f08ab4';x.fill();x.lineWidth=1.6*u;x.strokeStyle='#fff';x.stroke()}
     x.beginPath();x.moveTo(h,h-6.4*u);x.lineTo(h+4.6*u,h+4.8*u);x.lineTo(h,h+2.3*u);x.lineTo(h-4.6*u,h+4.8*u);x.closePath();x.fillStyle='#fff';x.strokeStyle='#0c0e0e';x.lineWidth=1.4*u;x.stroke();x.fill();x.beginPath();x.arc(h,h,h-1,0,7);x.strokeStyle='rgba(242,240,234,.55)';x.lineWidth=1.5*u;x.stroke()}
 }

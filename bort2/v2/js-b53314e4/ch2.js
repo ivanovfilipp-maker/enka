@@ -28,7 +28,7 @@ export default function(E){
   function gate_(cp){
     const g=[[2,-50.7,-48.4,.1],[0,-49.2,-49.4,-.3],[5,-52.0,-47.2,.35],[3,-53.7,-46.6,.8],[0,-50.8,-50.4,-.1]];g.forEach((q,i)=>{const z=Z(q[0],q[1],q[2],{state:'idle',yaw:q[3],spd:[1.2,1.05,1.3,1.,1.15][i],hp:100,on:(z,d)=>z.lure?d<1.5||z.hits>0:see(9.5)(z,d)});z.tag='five'});
     const seen=()=>{if(G.cp<1)check(1);say('Павел','Пятеро. Патронов на всех не хватит.');goal('Найдите, чем их отвлечь','bot')};cp?after(.6,seen):at(-50.6,-32.5,3.6,seen);
-    item('bot',-51.5,gz+.15,-36.85,'Взять бутылки',()=>{drop('bot');const d=D();S(d.bottle1,false);grab({src:d.bottle0,n:'bottleG',pose:'jar',grip:GR.bottle,hold:{p:[.10,-.20,-.38],r:[.1,.4,.12]},to:'pocket',look:.35,snd:'bottle',done(){S(d.bottle2,false);P.bot=maxB();goal('Бросьте бутылку в сторону от прохода',[-55.5,-61]);say('Павел','Они идут на звук.');$('bot').classList.add('hint')}})},{r:1.9,hl:['bottle0','bottle1','bottle2']});
+    item('bot',-51.5,gz+.15,-36.85,'Взять бутылки',()=>{drop('bot');const d=D();S(d.bottle1,false);grab({src:d.bottle0,n:'bottleG',pose:'jar',grip:GR.bottle,hold:{p:[.10,-.20,-.38],r:[.1,.4,.12]},to:'pocket',look:.35,snd:'bottle',done(){S(d.bottle2,false);P.bot=maxB();goal('Бросьте бутылку в сторону от прохода',{throwAt:[-58.2,-43.5]});E.tip(E.opt.nav?'Наведите центр экрана на круг и нажмите на бутылку':'Нажмите на бутылку для броска',E.opt.nav?'Наведите прицел на круг и нажмите G':'Нажмите G для броска',8);say('Павел','Они идут на звук.');$('bot').classList.add('hint')}})},{r:1.9,hl:['bottle0','bottle1','bottle2']});
     at(-55.5,-61,3.6,()=>{check(2);goal('Идите к гаражам',[-78.4,-67.4]);say('Павел','Дальше гаражи. Она любила короткие пути.');$('bot').classList.remove('hint')})}
   const roofRun=(p,o={})=>{const z=H().spawn(p[0][0],-p[0][1],{kind:4,y:p[0][2],run:true,spd:4.3,hp:70,yaw:0,...o});z.state='path';z.path=p;z.pi=0;return z};
   function garages(cp){const d=D(),R=1.97;if(cp===2)goal('Идите к гаражам',[-78.4,-67.4]);
@@ -68,7 +68,12 @@ export default function(E){
   const hgt=(x,b)=>grid?grid.at(x,b):gz;
   const gy=(x,b)=>groundY(x,-b,0);
   function groundY(x,z,y){const b=-z;if(inShop(x,z))return y>1.6?TOP:F0;if(x>-105.1&&x<-103.4&&b>-87.4&&b<-84.6){const h=hgt(x,b);return h+(F0-h)*cl((-103.4-x)/1.2,0,1)};if(x>-3.3&&x<2.3){if(b>-2.35)return 0;if(b>-3.1)return hgt(x,b)*(-2.35-b)/.75}return hgt(x,b)}
-  return{n:2,ways:()=>field(grid,(x,z)=>groundY(x,z,0)),zoneList:['Y','G','P'],kinds:[0,2,3,4,5],props:['doorA','gate47','ammo','bandage','medkit','bottleG','pane'],warm:[-3,-.4,10],bvh:1,throws:1,onCrash(){G.noise=1;if(G.cp===1&&!G.thrown){G.thrown=1;goal('Пройдите, пока они отвлеклись',[-55.5,-61])}},
+  return{n:2,ways:()=>field(grid,(x,z)=>groundY(x,z,0)),zoneList:['Y','G','P'],kinds:[0,2,3,4,5],props:['doorA','gate47','ammo','bandage','medkit','bottleG','pane'],warm:[-3,-.4,10],bvh:1,throws:1,onCrash(){G.noise=1;if(G.cp===1&&!G.thrown&&P.bot<maxB()){
+      const five=H().list.filter(z=>z.tag==='five'&&!z.dead),fooled=five.some(z=>z.lure);
+      if(five.length&&!fooled&&P.bot){goal('Бросьте бутылку ближе к толпе',{throwAt:[-58.2,-43.5]});return}
+      G.thrown=1;$('bot').classList.remove('hint');E.tip('','');
+      goal(fooled?'Пройдите, пока они отвлеклись':'Пройдите к гаражам',[-55.5,-61])
+    }},
     solids:[[-105.3,-104.9,-86.65,-85.35,F0-1,F0+2.2,'','dA'],[GX-1.7,GX,-69.35,-69.1,gz,gz+2.2,'','dG']],
     reset,quit(){},sound:z=>z==='P'?'A':'Y',
     async boot(){const w=W();grid=await ground('data/c2/');w.grid=grid;nav=new Nav(grid);H().nav=nav;const d=D(),mk=(n,p)=>{const o=E.put(p,0,-50,0);d[n]=o;return o};for(const i of[0,1,2])mk('bottle'+i,'bottleG');mk('ammo2','ammo');mk('pane2','pane');mk('pane3','pane');E.fixDyn(['ammo','pane']);
