@@ -1,6 +1,7 @@
 // Loads the baked chapter: geometry, light maps, probes; answers collision and ray questions.
 import * as THREE from 'three';
 import {entryData} from './entry-data.js';
+import {ruinedRooms} from './ruin-data.js';
 import {cityBuses} from './bus.js';
 import {prepareGreenhouse,finishGreenhouse} from './greenhouse.js';
 import {supplies,casePaint} from './supplies.js';
@@ -137,8 +138,13 @@ export class World{
     if(n==='void'){m.color.set(.012,.012,.012);m.polygonOffset=true;m.polygonOffsetFactor=1;m.polygonOffsetUnits=16}m.name=n;return patch(m,kind,o)}
   async zone(z,prog){const dr=z==='Y'?'data/':this.dir,[j,b]=await Promise.all([json(`${dr}z${z}.json`),bytes(`${dr}z${z}.bin`,prog)]);const M=this.meta.lm[z]*.42;await this.textures(new Set(Object.values(j).flat().map(e=>e.m)),prog);
     const big=this.q.hd&&this.r.capabilities.maxTextureSize>=8192&&(await this.hdset()).has('lm_'+z),lm=await tex(this.r,`tex/${big?'pc/':''}lm_${z}.webp`,{srgb:false,mip:false,wrap:false,aniso:1,max:big?8192:this.q.lm},prog),lm2=this.meta.lm[z+'L']?await tex(this.r,`tex/lm_${z}L.webp`,{srgb:false,mip:false,wrap:false,aniso:1,max:Math.min(2048,this.q.lm)},prog):null,M2=lm2?this.meta.lm[z+'L']*.42:0,g=new THREE.Group(),sh=this.zoneSH(z),env=this.env[z];this.zones[z]=g;g.userData.solid=[];
-    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',mt=this.mat(d.m,kind,{draft:z==='B',lm,gain:M,sh,env,ns:1.2,ds:kind==='lm'&&this.q.fx&&isOut(z)?(this.q.hd?10:5):0,y:isOut(z),lm2,gain2:M2,key:(isOut(z)?'y':'')+(kind==='lm'&&this.q.fx&&isOut(z)?'d':'')+(kind==='lm'&&lm2?'2':'')});// Only chapter 1 has the real interior and the animated entrance.
-      const delta=z==='Y'&&(this.dir==='data/'||part==='ivy')?entryData[part+'/'+d.m]:null;
+    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',mt=this.mat(d.m,kind,{draft:z==='B',lm,gain:M,sh,env,ns:1.2,ds:kind==='lm'&&this.q.fx&&isOut(z)?(this.q.hd?10:5):0,y:isOut(z),lm2,gain2:M2,key:(isOut(z)?'y':'')+(kind==='lm'&&this.q.fx&&isOut(z)?'d':'')+(kind==='lm'&&lm2?'2':'')});
+      // Both chapters share the ruined apartments. Only chapter 1 has the animated entrance.
+      let delta=null;
+      if(z==='Y'){
+        if(part==='main'&&d.m==='conc')delta=ruinedRooms;
+        else if(this.dir==='data/'||part==='ivy')delta=entryData[part+'/'+d.m];
+      }
       const source=this.geo(d,b,delta);
       if(d.m==='bus'||d.m==='busb')cityBuses(source,z,d.m);
       prepareGreenhouse(z,d.m,source);
