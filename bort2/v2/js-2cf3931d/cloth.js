@@ -2,13 +2,54 @@
 import*as THREE from'three';
 const NX=16,NY=12,ST=1/72,R=.27;
 const S=[[-20.5,-8.6,-22.2,-16.8,-.65,.0786,.1573,1.2609,.3932,.6640,.6197,.4703],[-20.5,-8.6,-22.2,-16.8,-.65,.5908,.1904,1.3215,1.3915,.7643,.7525,.7055],[-20.5,-8.6,-22.2,-16.8,0,.0968,.0972,1.4930,.2567,.8940,.8344,.6333],[-20.5,-8.6,-22.2,-16.8,0,.5376,.1849,1.2934,2.6677,.9407,.8780,.6663],[-20.5,-8.6,-22.2,-16.8,.65,.2593,.1666,1.2216,3.4441,.8544,.5810,.5468],[-20.5,-8.6,-22.2,-16.8,.65,.6646,.1273,1.3953,5.7878,.5821,.6986,.8926],[-26.4,-9.3,-27.8,-17.2,-.65,.0783,.1119,1.2758,.1189,.9279,.8936,.8111],[-26.4,-9.3,-27.8,-17.2,-.65,.2579,.2169,1.0835,1.6601,.4449,.5338,.6821],[-26.4,-9.3,-27.8,-17.2,0,.4055,.1100,1.3953,1.4932,.7342,.6853,.5201],[-26.4,-9.3,-27.8,-17.2,.65,.0509,.1343,1.4518,1.1708,.7871,.7346,.5575],[-26.4,-9.3,-27.8,-17.2,.65,.2526,.1532,1.1829,.4865,.8987,.8654,.7855],[-26.4,-9.3,-27.8,-17.2,.65,.5654,.1612,1.4194,5.9837,.7786,.7666,.7187],[-26.4,-9.3,-27.8,-17.2,.65,.8103,.1237,1.4106,2.6155,.5229,.6275,.8018],[-31,-16.6,-38.6,-18,-.65,.4456,.2169,1.0665,3.8938,1.0078,.9923,.9303],[-31,-16.6,-38.6,-18,-.65,.7073,.1612,1.1905,1.4960,.8794,.8207,.6229],[-31,-16.6,-38.6,-18,0,.0718,.2102,1.2720,.8326,.9509,.9157,.8311],[-31,-16.6,-38.6,-18,0,.3285,.1037,1.5467,5.7608,.7689,.7571,.7098],[-31,-16.6,-38.6,-18,0,.7373,.1259,1.6021,1.7927,.8004,.5443,.5122],[-31,-16.6,-38.6,-18,.65,.0675,.1115,1.2218,3.5759,.9813,.9450,.8578],[-31,-16.6,-38.6,-18,.65,.2176,.1472,1.2245,2.8873,.9440,.9295,.8714],[-31,-16.6,-38.6,-18,.65,.4022,.2234,1.0630,.1084,.9337,.6349,.5975],[-31,-16.6,-38.6,-18,.65,.7032,.1746,1.0552,3.7423,1.0252,1.0094,.9463]];
+// Stain the existing grid once. Weathering stays fixed to the fabric when it moves.
+function weather(gx,gy,ph,r,g,b,vc,ix){
+  let seed=1+Math.round(ph*1048576);
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const fade=.26+.33*rand(),grey=(r+g+b)/3,age=.54+.41*rand();
+  const base=[r,g,b].map(t=>(t*(1-fade)+grey*fade)*(.83+.08*rand()));
+  const tears=Array.from({length:1+Math.floor(rand()*3)},()=>[
+    1+Math.floor(rand()*(gx-3)),1+Math.floor(rand()**1.8*4)
+  ]);
+  const stains=Array.from({length:12},(_,i)=>({
+    x:rand(),y:i<6?.74+rand()*.27:rand(),
+    w:.024+rand()*.14,h:.03+rand()*.18,opacity:.3+rand()*.54
+  }));
+  const color=(n,dim)=>Math.min(255,Math.round(127.5*Math.sqrt(Math.max(.008,base[n]*dim))));
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){
+    const k=j*gx+i,u=i/(gx-1),v=j/(gy-1);
+    const edge=Math.min(u,1-u),tide=v+.04*Math.sin(u*17+ph)+.04*Math.sin(u*41)+.06*(rand()-.5);
+    let grime=.14+Math.max(0,tide-.66)*1.42+.2*(edge<.04)+.15*(j===0);
+    for(const s of stains){
+      const f=1-((u-s.x)/s.w)**2-((v-s.y)/s.h)**2;
+      if(f>0)grime+=f*s.opacity*(.65+.7*rand());
+    }
+    if(j<5&&Math.min(i%10,10-i%10)<1)grime+=.47*(1-j*.2);
+    const grit=rand();
+    const dirt=Math.min(.97,(grime+(grit<.04?.34:grit*.17))*age);
+    const light=(1-.70*dirt)*(.89+.1*Math.sin(u*29+ph)+.08*rand());
+    vc.set([color(0,light*1.05),color(1,light*(.94-.24*dirt)),color(2,light*(.83-.4*dirt)),255],k*4);
+    if(i+1===gx||j+1===gy)continue;
+    const hem=gy-1-j;
+    const rip=tears.find(([x,h])=>hem<=h&&i===x);
+    const worn=hem===1&&rand()<.14;
+    if(rip&&hem<rip[1])continue;
+    // The remaining triangle joins both upper corners, so the hem never floats.
+    if((rip||worn)&&rand()<.5)ix.push(k,k+gx+1,k+1);
+    else{
+      ix.push(k,k+gx,k+1);
+      if(!rip&&!worn)ix.push(k+1,k+gx,k+gx+1);
+    }
+  }
+}
 class Sheet{
   constructor(d,mat){const[X0,Y0,X1,Y1,Off,T,W,H,ph,r,g,b]=d,gz=-.42,a=Math.atan2(Y1-Y0,X1-X0),Ln=Math.hypot(X1-X0,Y1-Y0),ux=Math.cos(a),uy=Math.sin(a),sag=t=>gz+2.2-.16*Math.sin(Math.PI*t),n=NX*NY;this.ph=ph;this.c=[X0+ux*Ln*(T+W*.5),sag(T+W*.5)-H*.5,-(Y0+uy*Ln*(T+W*.5))];
     const P=this.P=new Float32Array(n*3);for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const u=i/(NX-1),v=j/(NY-1),q=T+W*u,dd=.10*v*Math.sin(u*7+ph)+.05*Math.sin(u*15+ph*2)*v+.07*v*v+.034*Math.sin(u*3*Math.PI*2+ph*.3)*(.25+.75*v)+.012*Math.sin(u*47+ph)*v,k=(j*NX+i)*3;P[k]=X0+ux*Ln*q-uy*(Off+dd);P[k+1]=sag(q)-H*v*(1+.03*Math.sin(u*5+ph));P[k+2]=-(Y0+uy*Ln*q+ux*(Off+dd))}
     this.Q=P.slice();const E=[],L=[],D=(x,y)=>Math.hypot(P[x*3]-P[y*3],P[x*3+1]-P[y*3+1],P[x*3+2]-P[y*3+2]),add=(x,y)=>{E.push(x,y);L.push(D(x,y))},I=(i,j)=>j*NX+i;for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){if(i+1<NX)add(I(i,j),I(i+1,j));if(j+1<NY)add(I(i,j),I(i,j+1));if(i+1<NX&&j+1<NY){add(I(i,j),I(i+1,j+1));add(I(i+1,j),I(i,j+1))}if(i+2<NX)add(I(i,j),I(i+2,j));if(j+2<NY)add(I(i,j),I(i,j+2))}
     this.E=new Uint16Array(E);this.L=new Float32Array(L);this.ln=new Float32Array(n);for(let k=0;k<n;k++)this.ln[k]=D(k,k%NX)*1.06+(k>=NX?.01:0);
     // drawn twice as fine as it is counted
-    const gx=NX*2-1,gy=NY*2-1,m=gx*gy,G=this.g=new THREE.BufferGeometry(),uv=new Float32Array(m*2),vc=new Uint8Array(m*4),ix=[],z=x=>Math.max(0,Math.min(255,Math.sqrt(x/4)*255+.5|0));this.gx=gx;this.gy=gy;for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const k=j*gx+i;uv[k*2]=i/(gx-1)*W*Ln/.5;uv[k*2+1]=j/(gy-1)*H/.5;vc.set([z(r),z(g),z(b),255],k*4);if(i+1<gx&&j+1<gy)ix.push(k,k+gx,k+1,k+1,k+gx,k+gx+1)}
+    const gx=NX*2-1,gy=NY*2-1,m=gx*gy,G=this.g=new THREE.BufferGeometry(),uv=new Float32Array(m*2),vc=new Uint8Array(m*4),ix=[];this.gx=gx;this.gy=gy;for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const k=j*gx+i;uv[k*2]=i/(gx-1)*W*Ln/.5;uv[k*2+1]=j/(gy-1)*H/.5;}
+    weather(gx,gy,ph,r,g,b,vc,ix);
     this.pa=new THREE.BufferAttribute(new Float32Array(m*3),3);this.na=new THREE.BufferAttribute(new Float32Array(m*3),3);G.setAttribute('position',this.pa);G.setAttribute('normal',this.na);G.setAttribute('uv',new THREE.BufferAttribute(uv,2));G.setAttribute('vc',new THREE.BufferAttribute(vc,4,true));G.setIndex(ix);G.boundingSphere=new THREE.Sphere(new THREE.Vector3(...this.c),H*1.5);
     this.m=new THREE.Mesh(G,mat);this.m.castShadow=this.m.receiveShadow=true;this.t=0;this.warm=0;this.acc=0;this.sd=0;this.hit=0;this.draw()}
   pin(k){return k<NX&&k%5===0}

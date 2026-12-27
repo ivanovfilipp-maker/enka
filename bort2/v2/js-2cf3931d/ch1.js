@@ -1,13 +1,29 @@
-import{floors}from'./guide.js';import{url}from'./world.js';
+import{floors}from'./guide.js';
 import{Board}from'./board.js';import{Linen}from'./cloth.js';
 // Глава 1. Квартира.
 export default function(E){
   const{THREE,$,cl,rnd,P,G,cam,scene,snd,after,say,radioLine,goal,item,drop,has,solid,pos,check,grab,door,end,SD}=E;const F=7,FL=[-3.2,9.6,-3.0,10.6,[[4.5,8.9,7],[4.0,9.2,7],[2.2,5.0,7],[0,1,0]]],W=()=>E.world,H=()=>E.horde,V=()=>E.view,D=()=>E.dyn;
   const EXP={A:12,B:6,S:9,Y:1.0},S=(o,v=true)=>{o.visible=v;return o},BOX={p:[0,-.024,.004],S:[1,0,0],N:[0,1,.08]};
-  const GR={tor:[[-.024,-.008,-.012],[0,.765,.644],[.995,.10,.05]],bar:[[-.024,.003,-.005],[0,1,0],[1,0,.05]],pis:[[-.026,-.052,-.066],[0,.945,.33],[1,0,.12]],water:[[.058,.085,.012],[0,1,0],[-1,0,.1]],radio:[[.016,.052,-.034],[.62,.78,0],[-.22,.06,.97]],box:[[0,.070,-.028],[1,0,0],[0,-1,0]],petal:[[-.032,.064,-.060],[1,0,0],[0,-1,0]],note:[[.060,-.082,-.020],[.62,.78,0],[-.18,.10,.97]]};
+  const GR={tor:[[-.024,-.008,-.012],[0,.765,.644],[.995,.10,.05]],bar:[[-.024,.003,-.005],[0,1,0],[1,0,.05]],pis:[[-.026,-.052,-.066],[0,.945,.33],[1,0,.12]],water:[[.058,.085,.012],[0,1,0],[-1,0,.1]],radio:[[.016,.052,-.034],[.62,.78,0],[-.22,.06,.97]],box:[[0,.070,-.028],[1,0,0],[0,-1,0]],petal:[[-.032,.064,-.060],[1,0,0],[0,-1,0]],note:[[.063,-.066,-.030],[.62,.78,0],[-.28,.10,.97]]};
   let noteMesh=null,linen=null;
-  function noteProp(){if(!noteMesh){const T=(u)=>{const t=new THREE.TextureLoader().load(url(u));t.colorSpace=THREE.SRGBColorSpace;return t},g=new THREE.Group(),a=new THREE.Mesh(new THREE.PlaneGeometry(.098,.124),new THREE.MeshStandardMaterial({map:T('tex/peony.webp'),roughness:.55})),b=new THREE.Mesh(new THREE.PlaneGeometry(.098,.124),new THREE.MeshStandardMaterial({map:T('tex/photo_b.webp'),roughness:.8}));b.rotation.y=Math.PI;g.add(a,b);for(const m of[a,b]){m.frustumCulled=false;m.onBeforeRender=()=>{};E.world.near(m.material)}noteMesh=g}return noteMesh}
-  function reset(cp){if(cp<2)noteProp();
+  // Both the close-up and the paper in the hand use the same decoded images.
+  async function preparePhoto(){
+    const prints=Array.from($('ph').querySelectorAll('img'));
+    await Promise.all(prints.map(img=>img.decode()));
+    const paper=new THREE.PlaneGeometry(.098,.124);
+    noteMesh=new THREE.Group();
+    for(const [i,img] of prints.entries()){
+      const map=new THREE.Texture(img);map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
+      const mat=new THREE.MeshStandardMaterial({map,roughness:i?.8:.58});
+      W().near(mat);
+      const side=new THREE.Mesh(paper,mat);
+      if(i)side.rotation.y=Math.PI;
+      side.frustumCulled=false;
+      noteMesh.add(side);
+    }
+  }
+  function noteProp(){return noteMesh}
+  function reset(cp){
     // doors: hinge edges
     const d=D();pos(S(d.doorB),1.40,F,4.555,0);pos(S(d.doorBath),1.855,F,2.50,-Math.PI/2);pos(S(d.doorExit),-.655,0,.17,-Math.PI/2);solid('dB',1);solid('dBath',1);solid('dExit',1);solid('hole',1);
     G.bath=false;G.box=0;G.scratch=null;[0,1,2].forEach(i=>board(i));
@@ -27,7 +43,7 @@ export default function(E){
     if(cp<=0){goal('Осмотритесь: что-то блестит у матраса','torch');
       item('torch',4.42,F+.05,9.0,'Взять фонарик',()=>{drop('torch');grab({src:d.torch,n:'torch',left:1,pose:'tor',grip:GR.tor,hold:{p:[-.13,-.09,-.42],r:[-.35,Math.PI-.35,0]},to:'equip',look:.25,wear(){P.has.torch=1;V().torch=true;snd.play('click',.9)},done(){check(1);setup(1)}})},{r:1.9});
       item('water',4.32,F+.12,9.62,'Выпить воды',()=>{drop('water');grab({src:d.water,n:'water',regoal:1,pose:'jar',grip:GR.water,hold:{p:[.10,-.20,-.36],r:[.05,.4,.08]},to:'drink',snd:'bottle',up(){after(.45,()=>snd.play('drink',.9))},done(){P.hp=100;say('Павел','Тёплая. Но сойдёт.')}})},{r:1.7})}
-    if(cp===1){goal('Проверьте карманы',null);say('Павел','Форма моя. А имя… Павел. Точно, Павел.');item('pocket',0,0,0,'Проверить карманы',()=>{drop('pocket');goal('');const s=new THREE.Object3D();s.position.set(.20,-.44,-.20);cam.add(s);snd.play('pocket',.8);P.lock=1;V().take({src:s,make:noteProp,pose:'pin',grip:GR.note,hold:{p:[.03,-.055,-.30],r:[-.12,-.04,-.05]},to:'hold',on(){snd.play('paper',.8)},up(){after(.55,()=>{note(()=>{V().release();check(2);setup(2)})})},done(){cam.remove(s)}})},{r:1e9})}
+    if(cp===1){goal('Проверьте карманы',null);say('Павел','Форма моя. А имя… Павел. Точно, Павел.');item('pocket',0,0,0,'Проверить карманы',()=>{drop('pocket');goal('');const s=new THREE.Object3D();s.position.set(.20,-.44,-.20);cam.add(s);snd.play('pocket',.8);P.lock=1;V().take({src:s,make:noteProp,pose:'photo',grip:GR.note,hold:{p:[.03,-.055,-.30],r:[-.12,-.04,-.05]},to:'hold',on(){snd.play('paper',.8)},up(){after(.55,()=>{note(()=>{V().release();check(2);setup(2)})})},done(){cam.remove(s)}})},{r:1e9})}
     if(cp===2){goal('Найдите источник звука','radio');item('radio',5.33,F+.45,8.12,'Взять рацию',()=>{drop('radio');radio()},{r:1.8});let k=0;G.rad=()=>{if(G.cp!==2||!has('radio'))return;snd.play('_static',.55,{pos:{x:5.33,y:F+.45,z:-8.12},far:2.5});if(k++%2)snd.play('beep',.6,{pos:{x:5.33,y:F+.45,z:-8.12}});after(5.4,()=>G.rad?.())};G.rad()}
     if(cp===3){goal('Осмотрите квартиру, найдите выход','front');if(P.item!=='bar'){P.has.bar=1;P.item='bar';V().equip('bar')}after(.6,()=>say('Павел','Стол накрыт. Как будто вышли на минуту.'));kitchen()}
     if(cp===4){P.has.bar=1;P.item='bar';V().equip('bar');landing()}
@@ -74,13 +90,21 @@ export default function(E){
   return{n:1,ways:()=>{H().way=floors(W(),...FL);return floors(W(),...FL)},zoneList:['A','B','S','Y'],kinds:[0,1,2,3,4],medkits:1,props:['doorB','doorBath','doorExit','plank0','plank1','plank2','crowbar','torch','radio','water','ammo','petal'],pistol:1,warm:[0,7,-5],
     solids:[[1.3,1.5,4.5,5.5,F,F+2.1,'','dB'],[1.8,2.65,2.4,2.6,F,F+2.1,'','dBath'],[-.7,.7,.1,.3,0,2.3,'','dExit'],[5.7,6.75,5.75,5.95,F,F+2.5,'','hole']],
     reset,quit(){G.rad=null;G.rot?.stop()},
-    boot(){linen=new Linen(W(),scene);H().line=[[0,0,-.9],[-.65,0,-1.6],[-.65,1.4,-4.5],[0,1.4,-5],[.65,1.4,-4.5],[.65,2.8,-1.6],[0,2.8,-1.1],[-.65,2.8,-1.6],[-.65,4.2,-4.5],[0,4.2,-5],[.65,4.2,-4.5],[.65,5.6,-1.6],[0,5.6,-1.1],[-.65,5.6,-1.6],[-.65,7,-4.5],[0,7,-5.2]]},
+    async boot(){await preparePhoto();linen=new Linen(W(),scene);H().line=[[0,0,-.9],[-.65,0,-1.6],[-.65,1.4,-4.5],[0,1.4,-5],[.65,1.4,-4.5],[.65,2.8,-1.6],[0,2.8,-1.1],[-.65,2.8,-1.6],[-.65,4.2,-4.5],[0,4.2,-5],[.65,4.2,-4.5],[.65,5.6,-1.6],[0,5.6,-1.1],[-.65,5.6,-1.6],[-.65,7,-4.5],[0,7,-5.2]]},
     step(dt){linen?.update(dt,P,H().list,snd,W().zones.Y.visible);if((G.nf=(G.nf||0)-dt)<0){G.nf=.35;if(H().list.some(z=>!z.dead&&z.state!=='idle')){H().way??=floors(W(),...FL);H().way.set(P.x,P.z,P.gy)}}for(const b of BD)b?.step(dt);const h=D().heli;if(h?.visible){const u=h.userData;u.t+=dt;h.position.set(-34+u.t*6.5,30+u.t*.7,48+u.t*3.2);h.rotation.set(.06,-Math.PI/2-.45,.10,'YXZ');u.r.rotation.y+=dt*32;G.rot?.set(Math.max(0,.85-Math.abs(u.t-3)*.06),.15)}},
     zoneAt(x,y,z){const b=-z;if(b<-.2)return'Y';if(x<1.4)return'S';return b>5.85?'A':'B'},
     groundY(x,z,y){const b=-z;if(b<.1){if(b>-2.35)return 0;return b<-3.1?-.42:-.42*(-2.35-b)/.75}if(x>1.4)return 7;if(b>=4.4)return y<2.6?1.4:y<5.5?4.2:7;if(b<=1.7)return y<1.4?0:y<4.2?2.8:5.6;const t=(b-1.7)/2.7,c=x<0?[1.4*t,2.8+1.4*t,5.6+1.4*t]:[1.4+1.4*(1-t),4.2+1.4*(1-t),7+1.4*(1-t),0];let r=c[0];for(const v of c)if(Math.abs(v-y)<Math.abs(r-y))r=v;return r},
     surface(x,y,z){const b=-z;return b<-4.6?'g':x>1.4&&b>5.85?'w':'c'},
     bounds(v){if(-v.z<-2.9)v.z=2.9;if(-v.z<-.4)v.x=cl(v.x,-3.1,2.0)},
     zones(){const w=W(),z=w.zoneAt(P.x,P.gy,P.z),b=-P.z,Z=w.zones,up=P.gy>5.4;Z.A.visible=up&&(z==='A'||z==='B');Z.B.visible=up&&z!=='Y';Z.S.visible=true;Z.Y.visible=z!=='A'||(P.x>5&&b<7.5);E.sun.intensity=Z.Y.visible?5.2:0;if(E.grass)E.grass.visible=Z.Y.visible},
-    exposure(zn,z){const f=cl(-Math.cos(P.yaw)*2-1,0,1)*cl((3.6+z)/2.2,0,1);return zn==='B'?EXP.B*(1-.58*f):EXP[zn]*(zn==='S'&&-z<1.5?.75-.25*f*(P.gy>2?1:0):1)},
+    exposure(zn,z){
+      // Adapt to daylight as the leaf opens, before the camera crosses the sill.
+      if(zn==='S'&&P.gy<1&&z>-2.6){
+        const open=cl(Math.abs(D().doorExit.rotation.y+Math.PI/2)*.8,0,1);
+        const daylight=cl((z+2.6)/2.5,0,1)*cl(-Math.cos(P.yaw)*1.6-.6,0,1)*open;
+        const base=EXP.S*(.75+.25*cl((-z-1.5)/1.1,0,1));
+        return base/(1+daylight*(base-1));
+      }
+      const f=cl(-Math.cos(P.yaw)*2-1,0,1)*cl((3.6+z)/2.2,0,1);return zn==='B'?EXP.B*(1-.58*f):EXP[zn]*(zn==='S'&&-z<1.5?.75-.25*f*(P.gy>2?1:0):1)},
     menu(t){Object.assign(P,{x:0,z:1.6,gy:0,y:0});const w=cam.aspect>1;cam.position.set(-.4,1.5,1.9);cam.rotation.set((w?.10:.13)+Math.sin(t*.3)*.006,Math.PI+(w?.20:-.02)+Math.sin(t*.17)*.04,0);E.post.u.uExp.value=G.exp=EXP.Y}}
 }

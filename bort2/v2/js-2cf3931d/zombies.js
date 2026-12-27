@@ -235,11 +235,17 @@ export class Horde{
       }
       else{if((z.gl-=dt)<0||!z.gp){z.gl=rnd(.8,3.4);const a=rnd(-.9,.9),e=rnd(-.45,.25);z.gp=[Math.sin(a),e,Math.cos(a)]}v1.set(...z.gp).normalize()}
       z.gd.lerp(v1,1-Math.exp(-dt*(al||track?6:2))).normalize();z.gw+=((al?.85:track?.70:L?.55:z.state==='idle'?.35:.25)-z.gw)*(1-Math.exp(-dt*3));v3.copy(z.gd);gaze(b,v3,z.gw,1.15)}
-    // hands go for the player, wherever the back is bent
-    if(!z.crawl&&z.d<6&&z.state!=='path'){const ok=o?smooth(o.a,o.a+.22,o.t)*smooth(o.b,o.b-.3,o.t):0,rr=z.lp?0:z.reach;if(ok>.02||rr>.05||z.lp>0){const p=this.pl,g=1/z.grow,cy=Math.cos(z.yaw),sy=Math.sin(z.yaw),dx=(p.x-z.x)*g,dz=(p.z-z.z)*g,X=dx*cy-dz*sy,Z=Math.max(.35,dx*sy+dz*cy),Y=(p.gy+(p.eyeH||1.62)-.24-z.y-(z.hop||0))*g,wv=Math.sin(t*2.7+z.ph)*.07;
+    // Hands go for the player. In the final lunge the two hands reach at different heights.
+    if(!z.crawl&&z.d<6&&(z.state!=='path'||z.tag==='charger')){const ok=o?smooth(o.a,o.a+.22,o.t)*smooth(o.b,o.b-.3,o.t):0,rr=z.lp?0:z.reach;if(ok>.02||rr>.05||z.lp>0){const p=this.pl,g=1/z.grow,cy=Math.cos(z.yaw),sy=Math.sin(z.yaw),dx=(p.x-z.x)*g,dz=(p.z-z.z)*g,X=dx*cy-dz*sy,Z=Math.max(.35,dx*sy+dz*cy),Y=(p.gy+(p.eyeH||1.62)-.24-z.y-(z.hop||0))*g,wv=Math.sin(t*2.7+z.ph)*.07;
       for(const q of['l','r']){
         if(z.missing&(q==='l'?LEFT_ARM:RIGHT_ARM))continue;
-        const m=(z.missing&(LEFT_ARM|RIGHT_ARM))||z.arms==='arms'||z.arms[0]===q?1:0,wt=Math.max(rr*m*.8,ok*(o&&(o.n==='reach'||(q==='r')===o.mir)?.85:.35),z.lp*.8);if(wt>.02){v3.set(X+(q==='l'?.15:-.15),Y+(q==='l'?wv:-wv),Z);grasp(b,q,v3,wt)}}}}
+        const m=(z.missing&(LEFT_ARM|RIGHT_ARM))||z.arms==='arms'||z.arms[0]===q?1:0,wt=Math.max(rr*m*.8,ok*(o&&(o.n==='reach'||(q==='r')===o.mir)?.85:.35),z.lp*.8);if(wt>.02){
+          v3.set(X+(q==='l'?.15:-.15),Y+(q==='l'?wv:-wv),Z);
+          if(z.tag==='charger')v3.y+=z.lp*(q==='l'?.28:.65);
+          grasp(b,q,v3,wt)
+        }
+      }
+    }}
     // The struck arm pulls in before reaching again. Do not interrupt a scripted leap.
     if(t-z.armAt<1.3&&z.d<15&&!z.crawl&&!z.lp&&z.state!=='path'){
       const u=t-z.armAt,side=z.armSide,left=side>0;

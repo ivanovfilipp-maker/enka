@@ -1,5 +1,8 @@
 // Loads the baked chapter: geometry, light maps, probes; answers collision and ray questions.
 import * as THREE from 'three';
+import {entryData} from './entry-data.js';
+import {cityBuses} from './bus.js';
+import {prepareGreenhouse,finishGreenhouse} from './greenhouse.js';
 import {supplies,casePaint} from './supplies.js';
 import{MeshBVH,acceleratedRaycast}from'./three-mesh-bvh.js';
 THREE.Mesh.prototype.raycast=acceleratedRaycast;
@@ -92,10 +95,24 @@ const GUN={key:'g',fMap:'diffuseColor.rgb*=1.7;',fMetal:'metalnessFactor=.62*(1.
 const VEH={ao:1,key:'v',vHead:'varying float vAO;',vBody:'vAO=vc.a;',fHead:'varying float vAO;',fMap:'{vec3 t=diffuseColor.rgb/max(vC,vec3(.01));float M=max(t.r,max(t.g,t.b)),s=(M-min(t.r,min(t.g,t.b)))/max(M,.004);diffuseColor.rgb=t*mix(vC,vec3(1.),smoothstep(.12,.34,s));}'};
 export class World{
   constructor(scene,r,q){this.s=scene;this.r=r;this.q=q;this.T={};this.zones={};this.props={};this.env={}}
-  geo(d,bin){const dv=new DataView(bin,d.o,d.v*28),n=d.v,P=new Float32Array(n*3),U=new Float32Array(n*2),N=new Int8Array(n*4),L=new Uint16Array(n*2),C=new Uint8Array(n*4);
-    for(let i=0;i<n;i++){const o=i*28;for(let k=0;k<3;k++)P[i*3+k]=d.s[k]+dv.getUint16(o+k*2,true)/65535*d.r[k];for(let k=0;k<4;k++){N[i*4+k]=dv.getInt8(o+8+k);C[i*4+k]=dv.getUint8(o+24+k)}L[i*2]=dv.getUint16(o+12,true);L[i*2+1]=dv.getUint16(o+14,true);U[i*2]=dv.getFloat32(o+16,true);U[i*2+1]=dv.getFloat32(o+20,true)}
+  geo(d,bin,delta){
+    if(delta&&(delta[0]!==d.v||delta[1]!==d.i))delta=null;
+    const dv=new DataView(bin,d.o,d.v*28);
+    const extra=delta?.[3]?new DataView(Uint8Array.from(atob(delta[3]),c=>c.charCodeAt(0)).buffer):null;
+    const n=d.v+(extra?extra.byteLength/28:0),P=new Float32Array(n*3),U=new Float32Array(n*2),N=new Int8Array(n*4),L=new Uint16Array(n*2),C=new Uint8Array(n*4);
+    for(let i=0;i<n;i++){const o=(i<d.v?i:i-d.v)*28,src=i<d.v?dv:extra;for(let k=0;k<3;k++)P[i*3+k]=d.s[k]+src.getUint16(o+k*2,true)/65535*d.r[k];for(let k=0;k<4;k++){N[i*4+k]=src.getInt8(o+8+k);C[i*4+k]=src.getUint8(o+24+k)}L[i*2]=src.getUint16(o+12,true);L[i*2+1]=src.getUint16(o+14,true);U[i*2]=src.getFloat32(o+16,true);U[i*2+1]=src.getFloat32(o+20,true)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N,4),3,0,true));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setAttribute('lmuv',new THREE.BufferAttribute(L,2,true));g.setAttribute('vc',new THREE.BufferAttribute(C,4,true));
-    const x=d.o+d.v*28;g.setIndex(new THREE.BufferAttribute(d.b?new Uint32Array(bin.slice(x,x+d.i*4)):new Uint16Array(bin.slice(x,x+d.i*2)),1));g.computeBoundingSphere();return g}
+    const x=d.o+d.v*28,Type=d.b?Uint32Array:Uint16Array;
+    let index=new Type(bin.slice(x,x+d.i*Type.BYTES_PER_ELEMENT));
+    if(delta){
+      const cut=delta[2],added=delta[4],next=new Type(d.i-cut.length*3+added.length);
+      let start=0,to=0;
+      for(const t of cut){
+        next.set(index.subarray(start,t*3),to);to+=t*3-start;start=t*3+3;
+      }
+      next.set(index.subarray(start),to);next.set(added,next.length-added.length);index=next;
+    }
+    g.setIndex(new THREE.BufferAttribute(index,1));g.computeBoundingSphere();return g}
   // big meshes fall into squares, so that what is behind the back is not drawn
   tiles(g,on){const I=g.index.array,n=I.length/3;if(!on||n<5000)return[g];const P=g.attributes.position.array,C=new Map(),S=28;for(let t=0;t<n;t++){const a=I[t*3]*3,k=Math.floor(P[a]/S)*64+Math.floor(P[a+2]/S);const l=C.get(k);l?l.push(t):C.set(k,[t])}
     const o=[];let rest=[];for(const l of C.values())if(l.length<900)rest=rest.concat(l);else o.push(l);if(rest.length)o.push(rest);if(o.length<2)return[g];const B=new THREE.Box3(),v=new THREE.Vector3();return o.map(l=>{const J=new I.constructor(l.length*3);B.makeEmpty();for(let i=0;i<l.length;i++)for(let k=0;k<3;k++){const q=J[i*3+k]=I[l[i]*3+k];B.expandByPoint(v.set(P[q*3],P[q*3+1],P[q*3+2]))}const h=new THREE.BufferGeometry();for(const a in g.attributes)h.setAttribute(a,g.attributes[a]);h.setIndex(new THREE.BufferAttribute(J,1));h.boundingBox=B.clone();h.boundingSphere=B.getBoundingSphere(new THREE.Sphere());return h})}
@@ -120,8 +137,14 @@ export class World{
     if(n==='void'){m.color.set(.012,.012,.012);m.polygonOffset=true;m.polygonOffsetFactor=1;m.polygonOffsetUnits=16}m.name=n;return patch(m,kind,o)}
   async zone(z,prog){const dr=z==='Y'?'data/':this.dir,[j,b]=await Promise.all([json(`${dr}z${z}.json`),bytes(`${dr}z${z}.bin`,prog)]);const M=this.meta.lm[z]*.42;await this.textures(new Set(Object.values(j).flat().map(e=>e.m)),prog);
     const big=this.q.hd&&this.r.capabilities.maxTextureSize>=8192&&(await this.hdset()).has('lm_'+z),lm=await tex(this.r,`tex/${big?'pc/':''}lm_${z}.webp`,{srgb:false,mip:false,wrap:false,aniso:1,max:big?8192:this.q.lm},prog),lm2=this.meta.lm[z+'L']?await tex(this.r,`tex/lm_${z}L.webp`,{srgb:false,mip:false,wrap:false,aniso:1,max:Math.min(2048,this.q.lm)},prog):null,M2=lm2?this.meta.lm[z+'L']*.42:0,g=new THREE.Group(),sh=this.zoneSH(z),env=this.env[z];this.zones[z]=g;g.userData.solid=[];
-    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',mt=this.mat(d.m,kind,{draft:z==='B',lm,gain:M,sh,env,ns:1.2,ds:kind==='lm'&&this.q.fx&&isOut(z)?(this.q.hd?10:5):0,y:isOut(z),lm2,gain2:M2,key:(isOut(z)?'y':'')+(kind==='lm'&&this.q.fx&&isOut(z)?'d':'')+(kind==='lm'&&lm2?'2':'')});const source=this.geo(d,b);if(z==='P'&&d.m==='metalP')casePaint(source);for(const ge of this.tiles(source,isOut(z)||z==='R')){const m=new THREE.Mesh(ge,mt);m.matrixAutoUpdate=false;m.receiveShadow=true;
+    for(const part in j)for(const d of j[part]){const kind=part==='main'?'lm':part==='glass'||part==='cars'?'dyn':'leaf',mt=this.mat(d.m,kind,{draft:z==='B',lm,gain:M,sh,env,ns:1.2,ds:kind==='lm'&&this.q.fx&&isOut(z)?(this.q.hd?10:5):0,y:isOut(z),lm2,gain2:M2,key:(isOut(z)?'y':'')+(kind==='lm'&&this.q.fx&&isOut(z)?'d':'')+(kind==='lm'&&lm2?'2':'')});// Only chapter 1 has the real interior and the animated entrance.
+      const delta=z==='Y'&&(this.dir==='data/'||part==='ivy')?entryData[part+'/'+d.m]:null;
+      const source=this.geo(d,b,delta);
+      if(d.m==='bus'||d.m==='busb')cityBuses(source,z,d.m);
+      prepareGreenhouse(z,d.m,source);
+      if(z==='P'&&d.m==='metalP')casePaint(source);for(const ge of this.tiles(source,isOut(z)||z==='R')){const m=new THREE.Mesh(ge,mt);m.matrixAutoUpdate=false;m.receiveShadow=true;
         const tr=m.material.transparent;m.castShadow=this.bvh&&z!=='P'&&z!=='R'?!tr&&part!=='ivy'&&!/^e_(grass|glass)/.test(d.m):z==='Y'?part==='veg':!tr&&d.m!=='white';if(tr)m.renderOrder=d.m==='glass'?30:10;if((z!=='Y'||this.bvh)&&(part==='main'||this.bvh&&part==='cars')&&!tr&&!CUT.test(d.m)){m.geometry.boundsTree=new MeshBVH(m.geometry,{maxLeafTris:8});g.userData.solid.push(m)}if(d.m==='decals2'&&z!=='Y')supplies(m);g.add(m)}}
+    await finishGreenhouse(z,g,this,prog);
     this.s.add(g);return g}
   zoneSH(z){const s=newSH(),l=this.probes.filter(p=>p.z===z);for(const p of l)p.sh.forEach((c,i)=>s.value[i].add(new THREE.Vector3(...c).multiplyScalar(1/l.length)));return s}
   async load(prog){this.meta=await json(this.dir+'meta.json');this.probes=this.meta.probes;const lift=sh=>{const e=Math.max(.002,(sh[0][0]+sh[0][1]+sh[0][2])/3*.2821),g=4.5,f=Math.min(6,.42*Math.pow(e/g,-.25));return sh.map(c=>c.map(v=>v*f))};for(const p of this.probes){if(p.sl)p.sl=lift(p.sh.map((c,i)=>c.map((v,k)=>v+p.sl[i][k])));p.sh=lift(p.sh)}this.solids=this.meta.solids;

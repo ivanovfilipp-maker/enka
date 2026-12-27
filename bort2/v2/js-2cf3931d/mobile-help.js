@@ -26,10 +26,12 @@ function setupLaunchHelp(){
     delete menu.dataset.help;
   }
   menu.dataset.help=kind;
+  const installApple='Safari → «Поделиться» → «На экран Домой». Включите «Открыть как веб-приложение», если есть, и нажмите «Добавить».';
+  byId('installNote').hidden=kind!=='android';
   help.hidden=false;
   if(instagram){
     toggle.textContent='Из Instagram в браузер';
-    text.textContent='Instagram ••• → «Открыть во внешнем браузере». Можно играть и здесь.';
+    text.textContent='••• → «Открыть во внешнем браузере». '+(apple?'Safari → «Поделиться» → «На экран Домой» → «Добавить».':'Можно играть и здесь.');
     copy.hidden=false;
     // The published page has a <base href="v2/">. Share only the actual page, without tracking parameters.
     url.value=location.origin+location.pathname.replace(/\/index\.html$/i,'/');
@@ -47,10 +49,10 @@ function setupLaunchHelp(){
       copy.hidden=true;
     };
   }else if(apple){
-    toggle.textContent='На экран «Домой»';
-    text.textContent='Safari → «Поделиться» → «На экран Домой». Включите «Открыть как веб-приложение», если есть. Нажмите «Добавить» и запустите игру со значка.';
+    toggle.textContent='Установить на '+(/iPad/i.test(ua)||navigator.platform==='MacIntel'?'iPad':'iPhone');
+    text.textContent=installApple+' Запускайте игру со значка.';
   }else{
-    toggle.textContent='Как установить игру';
+    toggle.textContent='Установить игру';
     text.textContent=/SamsungBrowser/i.test(ua)
       ?'Нажмите значок установки в адресной строке Samsung Internet. Если его нет, откройте игру в Chrome.'
       :'В Chrome откройте меню ⋮ → «Установить и создать ярлык» или «Добавить на главный экран». Выберите «Установить».';
@@ -82,7 +84,7 @@ function setupLaunchHelp(){
     finally{
       toggle.disabled=false;
       delete toggle.dataset.install;
-      toggle.textContent='Как установить игру';
+      toggle.textContent='Установить игру';
       toggle.setAttribute('aria-expanded',String(!info.hidden));
     }
   };
