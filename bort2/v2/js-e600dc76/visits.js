@@ -49,7 +49,15 @@ function setup() {
     // Even with defer, the tag reads location.href for its initial configuration.
     // Leave the route intact and drop untrusted link decorations before loading it.
     if (location.search || location.hash) {
-      history.replaceState(history.state, '', tagged ? url.href : location.pathname);
+      // Yandex's installation check needs this counter's ID in location.search.
+      // Keep the diagnostic out of the page hit, even for the owner's test.
+      const visible = new URL(tagged ? url.href : location.pathname, site);
+      if (query.get('_ym_status-check') === String(counter)) {
+        visible.searchParams.set('_ym_status-check', String(counter));
+        visible.searchParams.set('_ym_lang', 'ru');
+        visible.searchParams.set('_ym_app-version', 'ui-projects');
+      }
+      history.replaceState(history.state, '', visible.href);
     }
     return {url:url.href, referer};
   }
