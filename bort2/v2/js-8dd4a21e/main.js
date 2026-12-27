@@ -1,5 +1,7 @@
 // «Последний борт»: engine. Input, rules, camera, combat; the chapters live in ch1.js, ch2.js.
 import * as THREE from 'three';
+import {setupFullscreen} from './fullscreen.js';
+import {mobileProfile,framePolicy,resetProfile} from './mobile-quality.js';
 import{World,json,uni,newSH,patch,tex,isOut}from'./world.js';
 import{Horde}from'./zombies.js';import{mover}from'./move.js';
 import {sunlight} from './sunlight.js';
@@ -13,14 +15,31 @@ const $=i=>document.getElementById(i),cl=(x,a,b)=>x<a?a:x>b?b:x,rnd=(a,b)=>a+Mat
 // a desktop card that takes the computer tier without a question
 function strong(){try{const g=document.createElement('canvas').getContext('webgl2'),e=g.getExtension('WEBGL_debug_renderer_info'),n=g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER);g.getExtension('WEBGL_lose_context')?.loseContext();return/RTX|RX\s?[679]\d{3}|Arc\S* [AB]\d{3}|Apple M\d/i.test(n)}catch{return false}}
 const LS={g(k,d){try{return localStorage.getItem('bort2.'+k)??d}catch{return d}},s(k,v){try{localStorage.setItem('bort2.'+k,v)}catch{}}};
-const touch=matchMedia('(pointer:coarse)').matches||'ontouchstart'in window&&!matchMedia('(any-pointer:fine)').matches,APP=window.BORT||null;if(touch)document.documentElement.classList.add('touch');
+const touch=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches||'ontouchstart'in window&&!matchMedia('(any-pointer:fine)').matches,APP=window.BORT||null;if(touch)document.documentElement.classList.add('touch');
 const Q={pc:{px:8.4e6,ss:2,min:.6,msaa:4,tex:2048,leaf:4096,lm:4096,aniso:16,shadow:2048,sun:4096,fx:1,grass:2,veg:1,hd:1},ultra:{px:3.4e6,min:.6,msaa:4,tex:1024,leaf:4096,lm:4096,aniso:8,shadow:1024,fx:1,grass:1,veg:1},high:{px:2.2e6,min:.55,msaa:4,tex:1024,leaf:2048,lm:2048,aniso:4,shadow:512,fx:1,grass:.6,veg:1},light:{px:1.1e6,min:.5,msaa:0,tex:512,leaf:1024,lm:1024,aniso:2,shadow:0,fx:0,grass:.3,veg:0}};
-const NAMES={pc:'Компьютер',ultra:'Ультра',high:'Высокая',light:'Облегчённая'};const CN=Math.max(1,Math.min(4,+LS.g('ch',1)||1)),CK=k=>CN===1?k:k+CN;let ch=null;let tier=LS.g('q','auto');const crashed=LS.g('loading','')==='1',auto=tier==='auto';if(auto)tier=crashed?'light':touch?screen.width*devicePixelRatio>=1100?'ultra':'high':APP||strong()?'pc':'ultra';const q={...Q[tier]};
+const NAMES={pc:'Компьютер',ultra:'Ультра',high:'Высокая',light:'Облегчённая'};const CN=Math.max(1,Math.min(4,+LS.g('ch',1)||1)),CK=k=>CN===1?k:k+CN;let ch=null;
 const r=new THREE.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance',stencil:false});r.outputColorSpace=THREE.LinearSRGBColorSpace;r.toneMapping=THREE.NoToneMapping;r.info.autoReset=false;
+let tier=LS.g('q','auto'),device;
+if(!Object.hasOwn(Q,tier))tier='auto';
+const crashed=LS.g('loading','')==='1',auto=tier==='auto';
+if(auto){
+  if(crashed)tier='light';
+  else if(touch&&!APP){
+    LS.s('loading',1);
+    try{device=await mobileProfile(r,LS);tier=device.tier}catch{tier='high'}
+  }else tier=APP||strong()?'pc':'ultra';
+}
+const q={...Q[tier]},adaptive=device?.remember?framePolicy(device,q.min):null;
 if(q.shadow){r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap}
 const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(66,1,.03,420);cam.rotation.order='YXZ';scene.add(cam);
 const post=new Post(r,q.hd);post.u.uFx.value=q.fx;const snd=new Sound(),camSH=newSH();let world,horde,view,fx,scale=1,W=1,H=1;
-function size(){const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,3),k=Math.sqrt(Math.min(q.ss||1,q.px/(w*h*d*d)))*d*scale;W=Math.round(w*k);H=Math.round(h*k);r.setPixelRatio(1);r.setSize(W,H,false);post.size(W,H,q.msaa);cam.aspect=w/h;const v=w/h>1?touch?58:opt.fov:cl(58+(1-w/h)*30,58,74);cam.userData.f=v;cam.fov=v;cam.updateProjectionMatrix()}
+function size(){const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,3),k=Math.sqrt(Math.min(q.ss||1,q.px/(w*h*d*d)))*d*scale;
+  if(!w||!h)return;
+  const nextW=Math.max(1,Math.round(w*k)),nextH=Math.max(1,Math.round(h*k));
+  if(!post.rt||W!==nextW||H!==nextH){
+    W=nextW;H=nextH;r.setSize(W,H,false);post.size(W,H,q.msaa);
+  }
+  cam.aspect=w/h;const v=w/h>1?touch?58:opt.fov:cl(58+(1-w/h)*30,58,74);cam.userData.f=v;cam.fov=v;cam.updateProjectionMatrix()}
 // lights: torch, muzzle flash, yard sun
 const torch=new THREE.SpotLight(0xfff0dc,0,18,.66,.6,1.5);torch.castShadow=!!q.shadow;if(q.shadow){torch.shadow.mapSize.set(q.shadow,q.shadow);torch.shadow.camera.near=.12;torch.shadow.camera.far=14;torch.shadow.bias=-.002;torch.shadow.normalBias=.015;torch.shadow.radius=2.5}
 {const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createRadialGradient(128,128,0,128,128,126);g.addColorStop(0,'#fff');g.addColorStop(.16,'#fffaf0');g.addColorStop(.34,'#a59c90');g.addColorStop(.62,'#5a554f');g.addColorStop(.9,'#24221f');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,256,256);x.globalAlpha=.035;x.strokeStyle='#000';for(let i=0;i<9;i++){x.lineWidth=2+i%3*2;x.beginPath();x.arc(128+i%3,128-i%2*2,16+i*11,0,7);x.stroke()}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(q.shadow)torch.map=t}
@@ -176,11 +195,45 @@ function pose(dt,look){
   $('am').textContent=P.ammo;{const b=P.mol||P.bot,B=document.body.dataset,g=GUNS[P.item]?1:'',k=P.kits>0?1:0,m=P.mol>0?1:'';if($('bn').textContent!=b)$('bn').textContent=$('kn').textContent=b;if(B.b!=(b>0?1:0))B.b=b>0?1:0;if(B.g!=g)B.g=g;if(B.k!=k)B.k=k;if(B.m!=m)B.m=m;if($('mn').textContent!=P.kits)$('mn').textContent=$('hn').textContent=P.kits;const h=P.kits>0&&P.hp<P.hpMax*.5?1:'';if(B.h!=h)B.h=h}$('rs').textContent=P.res;const it=P.item||'';if(document.body.dataset.i!==it)document.body.dataset.i=it;const aim=!!(P.ads&&GUNS[P.item]&&!view.rl);if(aim!==G.aim){G.aim=aim;$('aim').setAttribute('aria-pressed',String(aim))}const cr=P.cr?1:'';if(document.body.dataset.cr!=cr)document.body.dataset.cr=cr;document.body.dataset.p=ORD.filter(i=>P.has[i]).length>1?1:0;$('hpb').style.transform=`scaleX(${cl(P.hp/P.hpMax,0,1)})`;$('x').style.opacity=view.ads>.5||!it||P.lock?0:1}
 let last=0,acc=[0,0],ft=16,ftT=0,resz=0,upAt=0,upW=25e3,lowAt=0;
 function render(){r.info.reset();if(G.state!=='menu')dynShadow();post.render(scene,cam)}
-function frame(t){requestAnimationFrame(frame);let dt=Math.min(.05,(t-last)/1000||.016);last=t;if(G.state==='load'||G.state==='pause'||window.__stop)return;if(resz){resz=0;size()}/* the canvas goes blank when its size changes, so it changes before the picture is drawn */const lk=[look.x,look.y];look.x*=.5;look.y*=.5;if(G.state==='play')step(dt);else if(G.state!=='menu')uni.uTime.value+=dt;pose(G.state==='menu'?dt*.0:dt,lk);if(G.state==='menu')menuCam(t/1000);else guide.step(dt);render();
-  ft=lerp(ft,dt*1000,.05);ftT+=dt;if(ftT>2.5){ftT=0;let s=scale;if(ft>21&&scale>q.min){s=scale*.9;if(t-upAt<12e3)upW=Math.min(9e5,upW*2);lowAt=t}else if(ft<17.4&&scale<1&&t-Math.max(lowAt,upAt)>upW){s=Math.min(1,scale*1.06);upAt=t}if(Math.abs(s-scale)>.01){scale=s;resz=1}}}
+let probeAfter=0,probeFrame=0;
+function interruptProbe(){
+  if(!probeAfter)return;
+  adaptive.reset();probeAfter=0;
+}
+function frame(t){
+  requestAnimationFrame(frame);
+  const ms=t-last,dt=ms>0?Math.min(.05,ms/1000):.016;
+  last=t;
+  if(G.state==='load')return;
+  const resized=resz;
+  if(resized){resz=0;size()}
+  if(G.state==='pause'||window.__stop){
+    interruptProbe();
+    if(resized)render();
+    return;
+  }
+  let check=false;
+  if(adaptive){
+    if(G.state!=='play'||P.lock||document.hidden||ms<=0||ms>250)interruptProbe();
+    else if(!probeAfter)probeAfter=t+1500;
+    else check=t>=probeAfter&&!resized;
+  }
+  const timed=check&&!(probeFrame++%6),begin=timed?performance.now():0;
+  const lk=[look.x,look.y];look.x*=.5;look.y*=.5;if(G.state==='play')step(dt);else if(G.state!=='menu')uni.uTime.value+=dt;pose(G.state==='menu'?dt*.0:dt,lk);if(G.state==='menu')menuCam(t/1000);else guide.step(dt);
+  const work=timed?performance.now()-begin:-1;
+  render();
+  if(adaptive){
+    if(check){
+      const next=adaptive.record(t,ms,work,scale);
+      if(scale!==next){scale=next;resz=1}
+    }
+    return;
+  }
+
+  ft=lerp(ft,dt*1000,.05);ftT+=dt;if(ftT>2.5){ftT=0;let s=scale;if(ft>21&&scale>q.min){s=Math.max(q.min,scale*.9);if(t-upAt<12e3)upW=Math.min(9e5,upW*2);lowAt=t}else if(ft<17.4&&scale<1&&t-Math.max(lowAt,upAt)>upW){s=Math.min(1,scale*1.06);upAt=t}if(Math.abs(s-scale)>.01){scale=s;resz=1}}}
 function menuCam(t){view.R.visible=view.L.visible=false;ch.menu(t);cam.updateMatrixWorld();zones();post.u.uLid.value=1;torch.intensity=0;uni.uTime.value=t}
 // ---------- input
-let lock=()=>{},pausedAt=0;const full=()=>{if(APP)return APP.full();const d=document;d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{})};
+let lock=()=>{},pausedAt=0;const full=setupFullscreen({APP,touch});
 const look={x:0,y:0};function turn(dx,dy){const k=opt.sens*(P.ads?.55:1);if(P.lock)return;P.yaw-=dx*k;P.pitch=cl(P.pitch-dy*k,-1.45,1.4);look.x+=dx*22;look.y+=dy*22}
 let releaseControls=()=>{};
 {const pad=$('pad'),T={},F=$('fire'),S=$('stick');
@@ -244,7 +297,7 @@ $('opt').onclick=()=>{$('set').dataset.m=1;$('ph2').textContent='Настрой�
 function autoHint(){if(touch)$('autoHint').textContent=opt.auto?'Наведите прицел на нападающего для автоогня.':'Для выстрела нажмите на большую круглую кнопку.'}
 autoHint();
 $('sens').value=opt.sens;$('sens').oninput=e=>{opt.sens=+e.target.value;LS.s('sens',opt.sens)};$('auto').checked=opt.auto;$('auto').onchange=e=>{opt.auto=e.target.checked;autoHint();LS.s('auto',opt.auto?1:0)};$('fov').value=opt.fov;$('fov').oninput=e=>{opt.fov=+e.target.value;LS.s('fov',opt.fov);size()};$('fs').onclick=full;if(APP){document.documentElement.classList.add('app');for(const b of document.querySelectorAll('.quit'))b.onclick=()=>APP.quit()}$('voi').checked=opt.voice;$('voi').onchange=e=>{opt.voice=e.target.checked;LS.s('voice',opt.voice?1:0)};$('cn').checked=opt.cin;$('cn').onchange=e=>{opt.cin=e.target.checked;LS.s('cin',opt.cin?1:0);post.u.uCin.value=opt.cin?1:0;if(G.state!=='load')render()};$('nv').checked=opt.nav;$('nv').onchange=e=>{opt.nav=e.target.checked;LS.s('nav',opt.nav?1:0);if(guide)guide.on=opt.nav};
-$('gq').value=auto?'auto':tier;$('gq').onchange=e=>{LS.s('q',e.target.value);$('rl').hidden=false};$('rl').onclick=()=>location.reload();document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});addEventListener('resize',()=>{size();setTimeout(size,250)});
+$('gq').value=auto?'auto':tier;$('gq').onchange=e=>{if(e.target.value==='auto')resetProfile(LS);LS.s('q',e.target.value);$('rl').hidden=false};$('rl').onclick=()=>location.reload();document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});addEventListener('resize',()=>{interruptProbe();resz=1});
 // ---------- boot
 async function grassMesh(){const l=await json(world.dir+'grass.json'),n=l.length*q.grass|0,g=new THREE.BufferGeometry(),pv=[],uv=[],ix=[],nm=[],nd=[],vc=[];for(let k=0;k<3;k++){const a=k*Math.PI*2/3,c=Math.cos(a)/2,s=Math.sin(a)/2,u=-s*.24,w=c*.24,o=k*4;pv.push(-c+u,0,-s+w,c+u,0,s+w,c+u,1,s+w,-c+u,1,-s+w);uv.push(0,0,1,0,1,1,0,1);for(let i=0;i<4;i++){nm.push(0,1,0);nd.push(-s*2,c*2);const v=i<2?70:135;vc.push(v,v,v,255)}ix.push(o,o+1,o+2,o,o+2,o+3)}g.setAttribute('position',new THREE.Float32BufferAttribute(pv,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(nm,3));g.setAttribute('nd',new THREE.Float32BufferAttribute(nd,2));g.setIndex(ix);g.setAttribute('vc',new THREE.Uint8BufferAttribute(vc,4,true));
   const m=patch(new THREE.MeshStandardMaterial({map:world.T.e_plants.d,alphaTest:.4,alphaToCoverage:!!q.msaa,side:THREE.DoubleSide,roughness:.9}),'leaf',{sh:world.zoneSH(ch.lawn||'Y'),key:'g',vHead:'attribute float kd;attribute vec2 nd;varying float vK;',vBody:'vK=kd;transformed.xz+=kd>2.5?nd*(uv.y*.46-.17):nd*uv.y*(kd>1.5?.30:.17);vec3 nearFoot=instanceMatrix[3].xyz-cameraPosition;float bend=uv.y*max(0.,1.-dot(nearFoot.xz,nearFoot.xz)*1.35)*step(abs(nearFoot.y),2.1);transformed.xz+=vec2(dot(nearFoot.xz,instanceMatrix[0].xz),dot(nearFoot.xz,instanceMatrix[2].xz))*.52*bend;transformed.y-=bend*.23;',fHead:'varying float vK;',fMap:''});const old=m.onBeforeCompile;m.onBeforeCompile=s=>{old(s);s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','').replace('diffuseColor.rgb*=vC;','diffuseColor*=texture2D(map,vec2((vMapUv.x*.98+.01+vK)*.25,vMapUv.y));diffuseColor.rgb*=vC;')};
@@ -326,7 +379,7 @@ async function boot(){LS.s('loading',1);document.body.dataset.c=CN;let n=0;const
   await world.textures(new Set(['e_plants']),prog);grass=await grassMesh();await ch.boot?.();addRoad(E);snd.route(CN);roomTick=dressRooms(E);if(CN<=2)dressYards(E);if(CN===4)dressStreets(E);const rays=sunlight(E);guide=new Guide(E);guide.on=opt.nav;guide.way=ch.ways();mkDust(rays);size();await sl;
   // compile everything once behind the loading screen
   for(const z in world.zones)world.zones[z].visible=true;ch.kinds.forEach((k,i)=>horde.spawn(ch.warm[0]+i*.4,ch.warm[2],{kind:k,y:ch.warm[1]}));view.R.visible=view.L.visible=true;view.hands.forEach(h=>h.g.visible=true);view.all(true);if(r.compileAsync)await r.compileAsync(scene,cam).catch(()=>{});horde.clear();view.all(false);view.hands.forEach(h=>h.g.visible=false);view.equip(null);
-  sun.shadow.needsUpdate=true;G.state='menu';const cp=+LS.g(CK('cp'),0);$('new').hidden=!cp;$('go').textContent=cp?'Продолжить':'Начать главу';$('go').disabled=false;for(const b of $('chs').children)if(+b.dataset.ch===CN)b.setAttribute('aria-current','true');$('opt').hidden=false;$('ld').hidden=true;$('tier').textContent='Графика: '+NAMES[tier]+(APP&&APP.mods.length?'. Рядом найден мод: '+APP.mods[0]:'');APP?.log?.('ready '+tier+' '+W+'x'+H+' '+r.getContext().getParameter(r.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL||7937));document.body.dataset.s='menu';requestAnimationFrame(()=>{menuCam(0);render();LS.s('loading',0)});window.__n=n}
+  sun.shadow.needsUpdate=true;G.state='menu';const cp=+LS.g(CK('cp'),0);$('new').hidden=!cp;$('go').textContent=cp?'Продолжить':'Начать главу';$('go').disabled=false;for(const b of $('chs').children)if(+b.dataset.ch===CN)b.setAttribute('aria-current','true');$('opt').hidden=false;$('ld').hidden=true;$('tier').textContent=(auto&&touch?'Авто · ':'Графика: ')+NAMES[tier]+(APP&&APP.mods.length?'. Рядом найден мод: '+APP.mods[0]:'');APP?.log?.('ready '+tier+' '+W+'x'+H+' '+r.getContext().getParameter(r.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL||7937));document.body.dataset.s='menu';requestAnimationFrame(()=>{menuCam(0);render();LS.s('loading',0)});window.__n=n}
 r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();$('msg').hidden=false;$('msg').firstElementChild.textContent=touch?'Телефону не хватило памяти. Перезапустите игру, графика станет легче.':'Видеокарта прервала работу. Перезапустите игру.';LS.s('loading',1)});
 const E={petals,talking:()=>!!line||queue.length>0,quiet(){queue.length=0;line=null},medkit,takeKit,get EK(){return ORD},away,group,hurt,heal,toss,ignite,fires,GUNS,card,choose,photo,swap,CN,tip,THREE,jolt,mv,approach,fixDyn(l){for(const n of l)if(!dyn[n].userData.sh)throw new Error(n)},$,cl,rnd,lerp,ss,LS,P,G,q,cam,scene,sun,snd,after,say,radioLine,goal,item,drop,has,solid,pos,put,check,grab,door,end,inp,opt,SD,post,uni,newSH,chapter,queue:o=>queue.push(o),get world(){return world},get horde(){return horde},get view(){return view},get fx(){return fx},get dyn(){return dyn},get grass(){return grass},get timers(){return timers},get items(){return items},get focus(){return focus},get ch(){return ch},props:glows};
 window.__g={E,GUNS,reload2:()=>{reload();return 1},heal,toss,get guide(){return guide},get ch(){return ch},snd,P,G,q,start,reset,act,step,pose,render,swap,shoot,turn,inp,scene,cam,r,post,torch,dyn,get items(){return items},get focus(){return focus},get world(){return world},get horde(){return horde},get view(){return view},get sub(){return line},get timers(){return timers}};
