@@ -83,7 +83,7 @@ function separate(z,part,d,strong){
 }
 
 export function wound(z,h,dir,side){
-  if(!h.gun||!z.viewData||(!z.dead&&z.type==='br'))return;
+  if(!h.gun||!z.viewData)return;
   let part;
   if(h.part==='head'){
     if(!z.dead)return;
@@ -91,7 +91,7 @@ export function wound(z,h,dir,side){
   }else if(h.part==='arm'){
     part=side>0?LEFT_ARM:RIGHT_ARM
   }else if(h.part==='leg'){
-    // A scripted runner or a standing boss must keep both supporting legs.
+    // Living runners on a scripted path still need both legs.
     if(!z.dead&&!z.crawl)return;
     part=side>0?LEFT_LEG:RIGHT_LEG
   }else return;

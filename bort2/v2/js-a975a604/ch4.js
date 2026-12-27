@@ -61,21 +61,38 @@ export default function(E){
         after(4.2,()=>{if(!P.dead){check(6);fall()}})
       })
     }}
-  // ---------- 6 he comes out of the dust, sees the trolleybus and runs at it
+  // ---------- 6 the road under the trolleybus gives way
   const dust=(x,y,z,n,s,v=1.2,l=2.4,g=1)=>{for(let i=0;i<n;i++)E.fx.add({x:x+rnd(-s,s),y:y+rnd(0,.5),z:z+rnd(-s,s),vx:rnd(-v,v),vy:rnd(.1,.6)*v,vz:rnd(-v,v),dr:1.4,s:rnd(.25,.5)*g,gs:rnd(.5,1.1)*g,a:.34,l:rnd(.6,1)*l,r:.36,gn:.29,b:.22})};
-  function fall(){S0.in=3;S0.waves=false;S0.down=true;goal('');P.god=1;P.lock=1;P.fire=P.ads=false;document.body.dataset.fall='1';pit??=buildPit();
+  function fall(){
+    S0.in=3;S0.waves=false;S0.down=true;goal('');P.god=1;P.lock=1;P.fire=P.ads=false;
+    document.body.dataset.fall='1';pit??=buildPit();
     if(P.item!=='rifle'){P.item='rifle';V().equip('rifle')}
-    for(const z of[...H().list])if(!z.dead){z.onDie=z.onEnd=null;H().kill(z,{x:0,z:0},'chest',.3)}const bx=-167.5,p0=[bx,Yc(bx)+.5];
-    for(let i=0;i<5;i++)after(.5+i*.95,()=>{snd.play('bigstep',.35+i*.18);G.shake=Math.max(G.shake,.25+i*.13);const q=unbus(rnd(-4,4),rnd(-.9,.9));for(let k=0;k<5;k++)E.fx.add({x:q[0]+rnd(-.3,.3),y:R+2.7,z:q[1]+rnd(-.3,.3),vy:-.3,g:1.2,s:.04,gs:.1,a:.4,l:1.5,r:.4,gn:.36,b:.3})});after(1.6,()=>say('Павел','Это не толпа. Это кто-то один.'));
-    after(3.4,()=>{const b=S0.big=H().spawn(p0[0],-p0[1],{kind:1,type:'br',y:gy(...p0),yaw:K.zy(0),spd:3,hp:90000,hold:true});b.tag='big';b.state='path';b.pv=2.9;b.path=[[...p0,gy(...p0)],[-162.5,Yc(-162.5)+.5,gy(-162.5,Yc(-162.5))],[-157.6,-73.5,gy(-157.6,-73.5)],[-151.7,-73.45,1.0,.55]];b.onLand=()=>land(b);b.onEnd=()=>roar(b);for(let i=0;i<9;i++)after(i*.35,()=>dust(p0[0]+1,.2,-p0[1],5,2.4,1.4,3.6,1.7))});
-    const x=cam.position,q=[P.x,-P.z,P.y+P.eye];G.cam={t:0,k:[[0,P.x,P.y+P.eye,-P.z,P.yaw,P.pitch,0],[1.4,P.x,P.y+P.eye,-P.z,P.yaw,P.pitch-.03,0],CK(3.2,-141.4,-74.28,R+2.02,182,-2,1),CK(6.5,-142.1,-74.26,R+2,181,-1,-1),CK(13,-142.3,-74.25,R+1.98,181,0),CK(60,-142.3,-74.25,R+1.98,181,1)],end(){}}}
-  function land(b){const roof=b.y>.4,X={x:b.x,y:b.y,z:b.z};snd.play('crash',roof?1.3:.7,{pos:X,far:30,rate:roof?.8:1.1});snd.play('thud',1.4,{pos:X,far:25,rate:.6});G.shake=roof?1.5:1.1;if(roof){snd.play('bigglass',1.2,{pos:X,far:25,rate:.9});for(let i=0;i<50;i++){const a=rnd(0,6.28);E.fx.add({x:X.x+Math.cos(a)*.7,y:X.y-.45,z:X.z+Math.sin(a)*.7,vx:Math.cos(a)*rnd(1,3.6),vy:rnd(.4,2),vz:Math.sin(a)*rnd(1,3.6),g:8,dr:.5,s:rnd(.012,.05),a:.8,l:rnd(.5,1.2),k:1,r:.42,gn:.5,b:.48})}}dust(X.x,X.y-.2,X.z,14,.8,1.8,1.8,.8)}
-  function roar(b){b.state='scream';b.st=0;b.scd=99;b.hold=true;snd.play('roar',2,{pos:{x:b.x,y:b.y+2,z:b.z},far:40,rate:.8});snd.play('roar',.7,{rate:.75});for(const[t,k]of[[0,1.2],[.5,1.5],[1.1,1.2]])after(t,()=>G.shake=k);after(1,()=>{E.quiet();lena('Паша… Беги. Беги оттуда!')});
-    after(2.6,()=>{b.yell=0;b.state='path';b.pi=0;b.pk=undefined;b.pv=6.4;b.path=[[b.x,-b.z,b.y],[-149,-73.9,gy(-149,-73.9),.4],[-145.6,-74.2,gy(-145.6,-74.2)]];b.onEnd=()=>smash(b)})}
-  function smash(b){if(S0.end)return;S0.end=1;b.hold=true;b.state='idle';H().strike(b);b.ov.a=0;after(.34,()=>{for(let i=0;i<70;i++)E.fx.add({x:cam.position.x-.9,y:cam.position.y+rnd(-.4,.5),z:cam.position.z+rnd(-.8,.8),vx:rnd(1,5),vy:rnd(-.6,1.4),vz:rnd(-1,1),g:7,dr:.3,s:rnd(.01,.045),a:.85,l:rnd(.4,.9),k:1,r:.42,gn:.5,b:.48});snd.play('crash',1.2);snd.play('bigglass',1);G.shake=2.2;E.jolt(2.4,-1,2.2,.8);E.quiet();$('sub').className='';
-      after(.16,()=>{G.open=-.2;snd.calm=1});
-      after(.64,collapse)
-    })}
+    for(const z of [...H().list])if(!z.dead)H().free(z);
+    // The defence can end at either end of the bus. Turn into the aisle first,
+    // then approach the open doors and look down at the dust rising outside.
+    const {x,z}=pit.root.position,[u]=bus(P.x,P.z),[ax,az]=unbus(u,0),[dx,dz]=unbus(1.28,0);
+    const turn=Math.atan2(ax-x,az-z);
+    G.cam={t:0,k:[
+      [0,P.x,P.y+P.eye,-P.z,P.yaw,P.pitch,0],
+      [1.22,ax,1.56,-az,turn,-.21,-.04],
+      CK(3.55,dx,-dz,1.62,-91,-23,2),
+      CK(4.67,x,-dz-.56,1.43,-89,-42,4),
+      CK(5.15,x,-dz-.87,1.10,-92,-33,9),
+      CK(6,x,-dz-1.25,.98,-92,-44,12)
+    ],end(){}};
+    after(.18,()=>{snd.play('metal',.78,{rate:.66});G.shake=.48;E.jolt(.32,-.21,.34,.24)});
+    after(.78,()=>{snd.play('conc',.84,{rate:.62});dust(x,R,z,8,.35,.75,1.6,.6)});
+    after(1.08,()=>{E.quiet();lena('Паша… Беги. Беги оттуда!')});
+    for(const t of [2.26,3.17,4.32])after(t,()=>{
+      G.shake=.17*t;snd.play('conc',.22*t,{rate:.72,pos:{x,y:R,z}});
+      dust(x,R,z,12,.75,1.25,1.4,.72)
+    });
+    after(4.86,()=>{
+      snd.play('crash',1.1);snd.play('bigglass',.75);G.shake=1.45;E.jolt(.85,-.41,1.36,.64);
+      after(.28,()=>{G.open=-.2;snd.calm=1});
+      after(.78,collapse)
+    })
+  }
   // Just outside the open doors. The baked street has a continuous ground plane.
   // During this shot replace its ground layers with a fractured cap over the pipe shaft.
   function buildPit(){
@@ -192,7 +209,6 @@ export default function(E){
   function groundY(x,z,y){const g=K.grid?K.grid.at(x,-z):gz;if(!inBus(x,z,.8))return g;const[u,v]=bus(x,z);if(Math.abs(u)>5.72||v<-1.25)return g;return v<1.22?.08:g+(.08-g)*cl((1.86-v)/.6,0,1)}
   return{n:4,ways:()=>K.ways(),zoneList:['U'],kinds:K.kinds,lawn:'U',bvh:1,throws:1,sky:'tex/sky4.webp',sun:{d:[.77,.36,.54],c:[1,.56,.28]},fog:[1.18,.74,.46,.0062],props:['molotov','medkit'],groups:{gunA:['ak','akmag']},warm:[-179,-.3,88],solids:[],
     reset,quit(){al?.stop();al=null},sound:()=>'Y',
-    bigStep(b){dust(b.x,b.y,b.z,4,.4,1,1.2,.6)},
     async boot(){await K.boot();const d=D(),mk=(n,p)=>{const o=E.put(p,0,-50,0);d[n]=o;return o};for(const i of[0,1,2])mk('mol'+i,'molotov');beacon=K.glow(4.5,255,150,70);beacon.position.set(-130.2,11.6,114.6);for(const q of[[-165.6,-74.4],[-161.3,-74.6]]){const s=K.glow(1.5,255,130,30);s.position.set(q[0],R+.7,-q[1]);s.visible=false;bl.push(s)}},
     step(dt){K.step(dt);if(beacon)beacon.material.opacity=G.t%2.4<.35?1:.05;if(S0.bt>0){S0.bt-=dt;const on=G.t%.8<.4;for(const b of bl)b.visible=on;if(al){const q=Math.hypot(P.x+163.6,P.z-74.7);al.set(.95/(1+(q/9)**1.3),.2)}if(S0.bt<=0){for(const b of bl)b.visible=false}}else if(al){al.stop();al=null;for(const b of bl)b.visible=false}
       if(S0.waves&&(S0.wt-=dt)<=0&&K.left('bs')<7){S0.wt=7.5;const n=++S0.wn,Q=[-147.8,-144.4,-131.6,-128.4],a=Q[n%4],b=Q[(n+2)%4];hop(n%2?'rn':'wk',a,'bs',{spd:n%2?4.2:1.7});hop(n%3?'wk':'rn',b,'bs',{spd:n%3?1.6:4.2});if(n%2===0)come('wm',-152.4,1.6,'bs',{spd:1.6})}},

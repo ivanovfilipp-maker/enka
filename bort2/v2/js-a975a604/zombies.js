@@ -9,7 +9,7 @@ const GAIT={0:['zomb','limp','clumsy','stumble'],1:['limp','drag','hobble'],2:['
 const A40=.70,c40=Math.cos(A40),s40=Math.sin(A40),rnd=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t;
 const q1=new THREE.Quaternion(),q2=new THREE.Quaternion(),e1=new THREE.Euler(),v1=new THREE.Vector3(),v2=new THREE.Vector3(),v3=new THREE.Vector3();
 const axL=new THREE.Vector3(c40,s40,0),axR=new THREE.Vector3(c40,-s40,0);
-const TINT={ls:[.62,.66,.70],sc:[1.25,1.2,1.15],br:[.30,.29,.27]};
+const TINT={ls:[.62,.66,.70],sc:[1.25,1.2,1.15]};
 const UP=new THREE.Vector3(0,1,0),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 function listen(z,p){
   if(!z.lure||z.lure.ox!=null)z.lure={};
@@ -68,14 +68,14 @@ export class Horde{
     let kind=o.kind??0,i=this.pool.findIndex(p=>p.kind===kind),b=i>=0?this.pool.splice(i,1)[0]:this.make(kind);
     const run=o.run??false;
     Object.assign(b,{live:true,x,z,y:o.y??this.w.groundY(x,z,o.y??0),yaw:rnd(0,6.28),hp:o.hp??100,run,spd:o.spd??(run?rnd(3.1,4.1):rnd(.85,1.35)),ph:rnd(0,6),t:rnd(0,50),state:o.state||'walk',st:0,on:o.on||null,vx:0,vz:0,
-      imp:[0,0,0,0],iv:[0,0,0,0],stag:0,reach:0,cd:0,lure:null,lh:0,hop:0,lp:0,back:0,bs2:0,path:null,pi:0,pk:undefined,end:null,onHop:null,tag:null,see:0,sx:undefined,sz:undefined,sc:0,dv:null,nudge:0,slope:0,dead:0,fall:0,type:o.type||'',burn:0,scd:0,yell:0,hold:!!o.hold,onEnd:o.onEnd||null,onDie:o.onDie||null,onLand:null,stk:0,grow:o.type==='br'?1.34:o.type==='sc'?1.05:rnd(.95,1.04),hits:0,moan:rnd(1,6),legs:0,
+      imp:[0,0,0,0],iv:[0,0,0,0],stag:0,reach:0,cd:0,lure:null,lh:0,hop:0,lp:0,back:0,bs2:0,path:null,pi:0,pk:undefined,end:null,onHop:null,tag:null,see:0,sx:undefined,sz:undefined,sc:0,dv:null,nudge:0,slope:0,dead:0,fall:0,type:o.type||'',burn:0,scd:0,yell:0,hold:!!o.hold,onEnd:o.onEnd||null,onDie:o.onDie||null,onLand:null,stk:0,grow:o.type==='sc'?1.05:rnd(.95,1.04),hits:0,moan:rnd(1,6),legs:0,
       crawl:0,mw:0,rate:1,gt:rnd(0,6),it:rnd(0,9),mir:o.mir??Math.random()<.5,ft:0,fd:1,fy:0,ly:0,ov:null,arms:Math.random()<.3?'arms':Math.random()<.5?'lArm':'rArm',ra:rnd(.55,1),kx:0,kz:0,rag:null,gp:null,gw:0,gl:rnd(0,3),gd:new THREE.Vector3(0,0,1),fl:0,fr:0,drop:0,pt:-1,fc:0,pg:null,rs:0,th:0,push:0});
     // These are visual cues only. Clear them on every reuse, including static bodies.
     b.voice=0;b.lg=null;b.legSide=b.armSide=0;
     b.buckleAt=b.armAt=b.flinchAt=b.glanceAt=b.lastSight=-Infinity;
     const sp0=b.spd,G=GAIT[kind]||GAIT[0],cand=G.filter(g=>Clips.C[g].v*1.75>=sp0&&Clips.C[g].v*.6<=sp0);b.gait=o.gait||(run?'spastic':(cand.length?cand:['stumble','clumsy'])[Math.random()*(cand.length||2)|0]);b.idle=o.idle||IDLE[Math.random()*3|0];b.b.hips.position.copy(b.hp0);
     const t=rnd(.62,1.1);b.mat.userData.tint.value.set(t*rnd(.86,1.12),t*rnd(.9,1.06),t*rnd(.86,1.12));b.mat.userData.hit.value.forEach(h=>h.set(0,0,0,0));
-    b.yaw=o.yaw??b.yaw;b.gx=b.gz=0;b.oy=0;b.sink=0;b.bx=b.bz=0;this.w.light(b.mat.userData.sh,x,b.y+1.1,z);b.m.visible=b.blob.visible=true;b.m.scale.setScalar(b.grow);if(b.type==='br')b.m.scale.x=b.m.scale.z=b.grow*1.17;if(TINT[b.type])b.mat.userData.tint.value.set(...TINT[b.type]);b.m.rotation.set(0,b.yaw,0,'YXZ');this.list.push(b);return b;
+    b.yaw=o.yaw??b.yaw;b.gx=b.gz=0;b.oy=0;b.sink=0;b.bx=b.bz=0;this.w.light(b.mat.userData.sh,x,b.y+1.1,z);b.m.visible=b.blob.visible=true;b.m.scale.setScalar(b.grow);if(TINT[b.type])b.mat.userData.tint.value.set(...TINT[b.type]);b.m.rotation.set(0,b.yaw,0,'YXZ');this.list.push(b);return b;
   }
   free(b){repair(b);b.live=false;b.m.visible=b.blob.visible=false;this.list.splice(this.list.indexOf(b),1);this.pool.push(b)}
   clear(){while(this.list.length)this.free(this.list[0]);for(const b of this.stat){repair(b);b.m.visible=b.blob.visible=false;b.m.matrixAutoUpdate=true;this.pool.push(b)}this.stat=[]}
@@ -109,7 +109,7 @@ export class Horde{
     const fire=this.fires?.length;
     if(fire||this.nav?.flames?.length)this.nav?.setFires(this.fires);
     for(let n=this.list.length-1;n>=0;n--){const z=this.list[n];z.t+=dt;z.st+=dt;const dx=p.x-z.x,dz=p.z-z.z,dy=p.gy-z.y-(z.hop||0),ad=Math.abs(dy),d=Math.hypot(dx,dz,ad<1.7?Math.max(0,ad-.95)*2:ad*2);z.d=d;
-      if(!z.dead&&z.burn>0){z.burn-=dt;z.hp-=dt*(z.type==='br'?55:30);this.ev.push({k:'burn',z,d});if(z.hp<=0){this.kill(z,{x:0,z:0},'chest',.4);this.ev.push({k:'burnt',z,d})}}z.scd-=dt;
+      if(!z.dead&&z.burn>0){z.burn-=dt;z.hp-=dt*30;this.ev.push({k:'burn',z,d});if(z.hp<=0){this.kill(z,{x:0,z:0},'chest',.4);this.ev.push({k:'burnt',z,d})}}z.scd-=dt;
       if(z.dead){z.dead+=dt;this.fallStep(z,dt)}
       else if(z.state==='lie'){this.lie(z,dt,d)}
       else if(z.state==='idle'){z.vx=z.vz=0;this.anim(z,dt,0);this.go(z,dt,1);z.head=0;if(!z.hold&&(z.type==='ls'?d<.95||p.noise>d&&ad<2.4&&!p.dead:z.on?.(z,d))){z.state='walk';if(z.type==='ls')listen(z,p);z.voice=.8;this.ev.push({k:'moan',z,d,loud:1})}else if((z.moan-=dt)<0){z.moan=rnd(3,6);z.voice=.8;this.ev.push({k:'moan',z,d})}}
@@ -130,7 +130,7 @@ export class Horde{
             else if(L.t<0){z.lure=null;if(blind||z.on&&d>6)z.state='idle'}
             z.lh=z.hits
           }
-          const blocked=fire&&z.type!=='br'&&crossesFire(this.fires,z,z.lure||p);
+          const blocked=fire&&crossesFire(this.fires,z,z.lure||p);
           if(z.state==='idle'){sp=0;v1.set(Math.sin(z.yaw),0,Math.cos(z.yaw))}
           else if(z.lure){
             const lx=L.x-z.x,lz=L.z-z.z;
@@ -175,7 +175,7 @@ export class Horde{
     if(k){z.vx=l*c+f*s;z.vz=-l*s+f*c}else{z.vx=lerp(z.vx,z.gx||0,1-Math.exp(-dt*7));z.vz=lerp(z.vz,z.gz||0,1-Math.exp(-dt*7))}
     v2.set(z.x+(z.vx+z.kx)*dt,0,z.z+(z.vz+z.kz)*dt);this.w.push(v2,.26,z.y);
     // Keep inertial steps on the cool side. Those caught by the throw can still flee.
-    if(this.fires?.length&&z.type!=='br')for(const f of this.fires){
+    if(this.fires?.length)for(const f of this.fires){
       const dist=(v2.x-f.x)**2+(v2.z-f.z)**2;
       if(dist<2.38**2&&Math.abs(z.y-f.y)<2.2&&dist<(z.x-f.x)**2+(z.z-f.z)**2){
         z.stk=0;z.mw=0;return
@@ -315,7 +315,7 @@ export class Horde{
       if(!(gone&RIGHT_ARM))seg(z,b.rEl,b.rWr,.055,'arm')
     }
     return best}
-  damage(h,dir,pt){const z=h.z,M=h.mul??{head:4.2,chest:1,gut:.8,leg:.5,arm:.4}[h.part],dmg=(h.dmg||30)*M*(z.type==='br'&&!h.heavy?.55:1);
+  damage(h,dir,pt){const z=h.z,M=h.mul??{head:4.2,chest:1,gut:.8,leg:.5,arm:.4}[h.part],dmg=(h.dmg||30)*M;
     z.m.worldToLocal(v1.copy(pt));const H=z.mat.userData.hit.value[z.hits++&3];
     if(z.type==='ls'&&this.pl&&!z.dead)listen(z,this.pl);
     // A hand can cross the body's centreline. Use the struck bone, not the hit's X.
@@ -329,7 +329,7 @@ export class Horde{
     const lx=Math.cos(z.yaw)*dir.x-Math.sin(z.yaw)*dir.z,lz=Math.sin(z.yaw)*dir.x+Math.cos(z.yaw)*dir.z,k=h.part==='head'?1.5:1;
     if(h.part==='head')z.iv[3]+=lz*9;else{z.iv[0]+=lz*4.2*k;z.iv[1]-=side*lz*3.4;z.iv[2]+=-lx*3}
     if(h.part!=='leg'){const kb=h.part==='arm'?.4:z.run?.5:1.15;z.kx+=dir.x*kb;z.kz+=dir.z*kb}if(h.part==='leg'){z.legs++;z.stag=.55;if(z.legs>1&&!z.crawl&&z.state!=='path'&&z.state!=='lie'&&z.hp>dmg*1.2)this.toCrawl(z)}else if(h.part!=='arm')z.stag=Math.max(z.stag,z.run?.12:.26);
-    if(h.heavy&&z.state!=='path'&&z.type!=='br'){z.stag=.75;const k=h.push||2.2;z.kx+=dir.x*k;z.kz+=dir.z*k;if(z.state==='hit'||z.state==='leap'){z.state='walk';z.hop=0;z.cd=.6}}z.hp-=dmg*rnd(.85,1.15);if(z.hp<=0){this.kill(z,dir,h.part,h.dmg>33?1.35:1,side);wound(z,h,dir,side);return true}
+    if(h.heavy&&z.state!=='path'){z.stag=.75;const k=h.push||2.2;z.kx+=dir.x*k;z.kz+=dir.z*k;if(z.state==='hit'||z.state==='leap'){z.state='walk';z.hop=0;z.cd=.6}}z.hp-=dmg*rnd(.85,1.15);if(z.hp<=0){this.kill(z,dir,h.part,h.dmg>33?1.35:1,side);wound(z,h,dir,side);return true}
     if(h.gun&&h.part==='leg'&&!z.crawl&&(z.state==='walk'||z.state==='hit')&&!z.hold&&!z.type&&!z.hop&&z.viewData)this.toCrawl(z);
     wound(z,h,dir,side);
     return false}

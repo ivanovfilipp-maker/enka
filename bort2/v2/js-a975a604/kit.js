@@ -6,7 +6,7 @@ export function kit(E,dir){
   const{P,G,THREE,snd,after,say,goal,item,drop,grab,cl,rnd}=E,W=()=>E.world,H=()=>E.horde,V=()=>E.view;const K={trig:[],waits:[],grid:null,nav:null,fl:0};
   K.at=([x,yb],r,f)=>K.trig.push({x,z:-yb,r,f});K.until=(c,f)=>K.waits.push([c,f]);
   K.clear=()=>{K.trig.length=0;K.waits.length=0;K.tws.length=0;G.wait=null;K.extra=null};
-  const KD={wk:[0,2,1],wm:[3,5],rn:[4],ls:[2],sc:[3],br:[1]},HP={wk:100,wm:85,rn:72,ls:130,sc:160,br:1100},SP={wk:1.1,wm:1.2,rn:4.2,ls:2.6,sc:1.5,br:2.6};let n=0;
+  const KD={wk:[0,2,1],wm:[3,5],rn:[4],ls:[2],sc:[3]},HP={wk:100,wm:85,rn:72,ls:130,sc:160},SP={wk:1.1,wm:1.2,rn:4.2,ls:2.6,sc:1.5};let n=0;
   // o: yaw in degrees of the map (0 east, 90 north), see: how far it notices, tag
   K.see=(far0,near0=2.3)=>(z,q)=>{const far=far0*(P.cr?.6:1),near=near0*(P.cr?.55:1);if(z.hits>0||q<near)return true;const sp=Math.hypot(P.vx,P.vz);if(q<far*.75&&sp>3.2)return true;if(q>far)return false;const dx=(P.x-z.x)/q,dz=(P.z-z.z)/q;return Math.sin(z.yaw)*dx+Math.cos(z.yaw)*dz>.35&&W().clearLine(z.x,z.y,z.z,P.x,P.gy,P.z)};
   K.rad=d=>d*Math.PI/180;K.zy=d=>K.rad(d+90);K.hy=d=>K.rad(d-90);
