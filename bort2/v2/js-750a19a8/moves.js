@@ -17,10 +17,11 @@ export function mix(a,b,w,m){for(let k=0;k<17;k++){const u=m?w*m[k]:w;if(u<=0)co
 export const MASK={up:[0,.75,1,.6,.35,1,1,1,0,0,0,1,1,1,0,0,0],arms:[0,.1,.25,0,0,1,1,1,0,0,0,1,1,1,0,0,0],lArm:[0,.1,.2,0,0,1,1,1,0,0,0,0,0,0,0,0,0],rArm:[0,.1,.2,0,0,0,0,0,0,0,0,1,1,1,0,0,0]};
 const a1=new V(),a2=new V(),a3=new V(),a4=new V(),a5=new V(),q1=new Q(),q2=new Q(),q3=new Q(),qh=new Q(),qt=new Q(),qs=new Q(),qf=new Q();
 const arc=(a,b,out)=>out.setFromUnitVectors(a,b);
+const shin=new V(),kneeAxis=new V();
 // two bones reach a foot that stands dy higher or lower than the recording had it
 export function leg(b,s,dy,drop){const H=b[s+'Hp'],K=b[s+'Kn'],A=b[s+'An'],h=b.hips;qh.copy(h.quaternion);const O=a1.copy(H.position).applyQuaternion(qh);qt.copy(qh).multiply(H.quaternion);const k=a2.copy(K.position).applyQuaternion(qt).add(O);qs.copy(qt).multiply(K.quaternion);const f=a3.copy(A.position).applyQuaternion(qs).add(k);qf.copy(qs).multiply(A.quaternion);
-  const T=a4.copy(f);T.y+=dy-drop;const la=K.position.length(),lb=A.position.length(),d=cl(T.distanceTo(O),.18,(la+lb)*.9985),u=a5.copy(O).sub(k).normalize(),w=f.clone().sub(k).normalize(),t0=Math.acos(cl(u.dot(w),-1,1)),t1=Math.acos(cl((la*la+lb*lb-d*d)/(2*la*lb),-1,1));
-  const ax=u.clone().cross(w);if(ax.lengthSq()<1e-6)ax.set(-1,0,0).applyQuaternion(qt);ax.normalize();q1.setFromAxisAngle(ax,t1-t0);qs.premultiply(q1);f.sub(k).applyQuaternion(q1).add(k);arc(f.clone().sub(O).normalize(),T.sub(O).normalize(),q2);qt.premultiply(q2);qs.premultiply(q2);
+  const T=a4.copy(f);T.y+=dy-drop;const la=K.position.length(),lb=A.position.length(),d=cl(T.distanceTo(O),.18,(la+lb)*.9985),u=a5.copy(O).sub(k).normalize(),w=shin.copy(f).sub(k).normalize(),t0=Math.acos(cl(u.dot(w),-1,1)),t1=Math.acos(cl((la*la+lb*lb-d*d)/(2*la*lb),-1,1));
+  const ax=kneeAxis.crossVectors(u,w);if(ax.lengthSq()<1e-6)ax.set(-1,0,0).applyQuaternion(qt);ax.normalize();q1.setFromAxisAngle(ax,t1-t0);qs.premultiply(q1);f.sub(k).applyQuaternion(q1).add(k);arc(shin.copy(f).sub(O).normalize(),T.sub(O).normalize(),q2);qt.premultiply(q2);qs.premultiply(q2);
   H.quaternion.copy(q3.copy(qh).invert().multiply(qt));K.quaternion.copy(q3.copy(qt).invert().multiply(qs));A.quaternion.copy(q3.copy(qs).invert().multiply(qf))}
 // ankle in the space of the body
 export function ankle(b,s,out){qh.copy(b.hips.quaternion);out.copy(b[s+'An'].position).applyQuaternion(b[s+'Kn'].quaternion).add(b[s+'Kn'].position).applyQuaternion(b[s+'Hp'].quaternion).add(b[s+'Hp'].position).applyQuaternion(qh).add(b.hips.position);return out}
@@ -34,6 +35,9 @@ export function grasp(b,s,T,w){const p=qh.copy(b.hips.quaternion);const O=a1.cop
 // ---------- a loose body: 16 points, sticks between them, floor, steps and walls
 //          0 H  1 C  2 N  3 HD  4 LS 5 LE 6 LW  7 LH 8 LK 9 LA  10 RS 11 RE 12 RW  13 RH 14 RK 15 RA
 const JB=['hips','chest','neck','head','lSh','lEl','lWr','lHp','lKn','lAn','rSh','rEl','rWr','rHp','rKn','rAn'],RD=[.115,.125,.10,.095,.09,.05,.045,.10,.065,.085,.09,.05,.045,.10,.065,.085],IM=[.6,.6,.8,1.1,.9,1.5,2,.8,1.2,1.6,.9,1.5,2,.8,1.2,1.6];
+// Detached extremities no longer prop up the body or catch on stairs.
+const contacts=Array.from({length:32},(_,mask)=>
+  JB.map((_,i)=>i).filter(i=>!(({3:1,6:2,12:4,9:8,15:16})[i]&mask)));
 const RIG=[[0,7],[0,13],[7,13],[0,1],[1,7],[1,13],[1,2],[1,4],[1,10],[2,4],[2,10],[4,10],[2,3],[4,5],[5,6],[10,11],[11,12],[7,8],[8,9],[13,14],[14,15]];
 const SOFT=[[4,7,.86,1.05],[10,13,.86,1.05],[4,13,.86,1.06],[10,7,.86,1.06],[0,2,.86,1.02],[3,1,.80,1.02],[3,4,.74,1.22],[3,10,.74,1.22],[4,6,.30,.995],[10,12,.30,.995],[7,9,.36,.997],[13,15,.36,.997],[8,2,.52,1.5],[14,2,.52,1.5],[8,14,.55,3.2],[9,15,.5,4.5],[5,0,.55,1.9],[11,0,.55,1.9]];
 const HOLD=[[7,9],[13,15],[0,3],[4,6],[10,12],[8,14],[1,8],[1,14],[5,1],[11,1]];
@@ -52,16 +56,16 @@ export class Rag{
   // push point i with speed v (m/s)
   hit(i,x,y,z){this.E=1e9;const o=this.o,h=this.h;o[i*3]-=x*h;o[i*3+1]-=y*h;o[i*3+2]-=z*h;this.still=0;this.sleep=false}
   pull(a,b,len,k){const p=this.p,i=a*3,j=b*3,x=p[j]-p[i],y=p[j+1]-p[i+1],z=p[j+2]-p[i+2],d=Math.sqrt(x*x+y*y+z*z)||1e-6,wa=IM[a],wb=IM[b],f=(d-len)/d*k/(wa+wb);p[i]+=x*f*wa;p[i+1]+=y*f*wa;p[i+2]+=z*f*wa;p[j]-=x*f*wb;p[j+1]-=y*f*wb;p[j+2]-=z*f*wb}
-  step(dt){if(this.sleep)return false;this.acc=Math.min(.05,this.acc+dt);const h=this.h,p=this.p,o=this.o,w=this.w,by=this.z.y;let mv=0;
+  step(dt){if(this.sleep)return false;this.acc=Math.min(.05,this.acc+dt);const h=this.h,p=this.p,o=this.o,w=this.w,by=this.z.y,active=contacts[this.z.missing||0];let mv=0;
     while(this.acc>=h){this.acc-=h;this.t+=h;const kt=Math.max(0,1-this.t/this.tone),kl=Math.max(0,1-this.t/this.legs),damp=this.t>2.2?.985:.9965;
       for(let i=0;i<48;i++){const v=(p[i]-o[i])*damp;o[i]=p[i];p[i]+=v+(i%3===1?-9.8*h*h:0)}
       for(let n=0;n<7;n++){
         for(let c=0;c<this.hold.length;c++){const q=this.hold[c],k=(c<2||c===5?kl*.55:kt*.35);if(k>0)this.pull(q[0],q[1],q[2],k)}
         for(const q of this.soft){const d=this.d(q[0],q[1]);if(d<q[2])this.pull(q[0],q[1],q[2],.5);else if(d>q[3])this.pull(q[0],q[1],q[3],.6)}
         this.knees();for(const q of this.rig)this.pull(q[0],q[1],q[2],1);
-        for(let i=0;i<16;i++){const j=i*3,g=this.floor(w,p[j],p[j+1],p[j+2],by)+RD[i];if(p[j+1]<g){if(n===0&&!this.thud&&(i<4||i===7||i===13)&&o[j+1]-p[j+1]>.011){this.thud=true}p[j+1]=g;const f=.42;o[j]+=(p[j]-o[j])*f;o[j+2]+=(p[j+2]-o[j+2])*f;if(n===6)o[j+1]=p[j+1]-(p[j+1]-o[j+1])*.2}}
+        for(let r=0;r<active.length;r++){const i=active[r],j=i*3,g=this.floor(w,p[j],p[j+1],p[j+2],by)+RD[i];if(p[j+1]<g){if(n===0&&!this.thud&&(i<4||i===7||i===13)&&o[j+1]-p[j+1]>.011){this.thud=true}p[j+1]=g;const f=.42;o[j]+=(p[j]-o[j])*f;o[j+2]+=(p[j+2]-o[j+2])*f;if(n===6)o[j+1]=p[j+1]-(p[j+1]-o[j+1])*.2}}
       }
-      for(let i=0;i<16;i++){const j=i*3;nv.set(p[j],0,p[j+2]);w.push(nv,RD[i],Math.max(by,p[j+1]-1.2>by?p[j+1]-1.2:by));if(nv.x!==p[j]||nv.z!==p[j+2]){p[j]=nv.x;p[j+2]=nv.z;o[j]+=(p[j]-o[j])*.5;o[j+2]+=(p[j+2]-o[j+2])*.5}}
+      for(let r=0;r<active.length;r++){const i=active[r],j=i*3;nv.set(p[j],0,p[j+2]);w.push(nv,RD[i],Math.max(by,p[j+1]-1.2>by?p[j+1]-1.2:by));if(nv.x!==p[j]||nv.z!==p[j+2]){p[j]=nv.x;p[j+2]=nv.z;o[j]+=(p[j]-o[j])*.5;o[j+2]+=(p[j+2]-o[j+2])*.5}}
       // stiff joints and no energy out of nothing: a body only ever loses speed
       for(const[a,b]of this.rig){const i=a*3,j=b*3;for(let k=0;k<3;k++){const va=p[i+k]-o[i+k],vb=p[j+k]-o[j+k],d=(vb-va)*.035;o[i+k]-=d;o[j+k]+=d}}
       let ek=0,ep=0;for(let i=0;i<16;i++){const j=i*3,m=1/IM[i],x=(p[j]-o[j])/h,y=(p[j+1]-o[j+1])/h,z=(p[j+2]-o[j+2])/h;ek+=.5*m*(x*x+y*y+z*z);ep+=m*9.8*p[j+1]}

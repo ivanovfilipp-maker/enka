@@ -2,7 +2,7 @@ import{floors}from'./guide.js';import{url}from'./world.js';
 import{Board}from'./board.js';import{Linen}from'./cloth.js';
 // Глава 1. Квартира.
 export default function(E){
-  const{THREE,$,cl,rnd,P,G,cam,scene,snd,after,say,radioLine,goal,item,drop,has,solid,pos,check,grab,door,end,shaft,SD}=E;const F=7,FL=[-3.2,9.6,-3.0,10.6,[[4.5,8.9,7],[4.0,9.2,7],[2.2,5.0,7],[0,1,0]]],W=()=>E.world,H=()=>E.horde,V=()=>E.view,D=()=>E.dyn;
+  const{THREE,$,cl,rnd,P,G,cam,scene,snd,after,say,radioLine,goal,item,drop,has,solid,pos,check,grab,door,end,SD}=E;const F=7,FL=[-3.2,9.6,-3.0,10.6,[[4.5,8.9,7],[4.0,9.2,7],[2.2,5.0,7],[0,1,0]]],W=()=>E.world,H=()=>E.horde,V=()=>E.view,D=()=>E.dyn;
   const EXP={A:12,B:6,S:9,Y:1.0},S=(o,v=true)=>{o.visible=v;return o},BOX={p:[0,-.024,.004],S:[1,0,0],N:[0,1,.08]};
   const GR={tor:[[-.024,-.008,-.012],[0,.765,.644],[.995,.10,.05]],bar:[[-.024,.003,-.005],[0,1,0],[1,0,.05]],pis:[[-.026,-.052,-.066],[0,.945,.33],[1,0,.12]],water:[[.058,.085,.012],[0,1,0],[-1,0,.1]],radio:[[.016,.052,-.034],[.62,.78,0],[-.22,.06,.97]],box:[[0,.070,-.028],[1,0,0],[0,-1,0]],petal:[[-.032,.064,-.060],[1,0,0],[0,-1,0]],photo:[[.060,-.082,-.020],[.62,.78,0],[-.18,.10,.97]]};
   let photoM=null,linen=null;
@@ -74,7 +74,7 @@ export default function(E){
   return{n:1,ways:()=>{H().way=floors(W(),...FL);return floors(W(),...FL)},zoneList:['A','B','S','Y'],kinds:[0,1,2,3,4],medkits:1,props:['doorB','doorBath','doorExit','plank0','plank1','plank2','crowbar','torch','radio','water','ammo','petal'],pistol:1,warm:[0,7,-5],
     solids:[[1.3,1.5,4.5,5.5,F,F+2.1,'','dB'],[1.8,2.65,2.4,2.6,F,F+2.1,'','dBath'],[-.7,.7,.1,.3,0,2.3,'','dExit'],[5.7,6.75,5.75,5.95,F,F+2.5,'','hole']],
     reset,quit(){G.rad=null;G.rot?.stop()},
-    boot(){linen=new Linen(W(),scene);H().line=[[0,0,-.9],[-.65,0,-1.6],[-.65,1.4,-4.5],[0,1.4,-5],[.65,1.4,-4.5],[.65,2.8,-1.6],[0,2.8,-1.1],[-.65,2.8,-1.6],[-.65,4.2,-4.5],[0,4.2,-5],[.65,4.2,-4.5],[.65,5.6,-1.6],[0,5.6,-1.1],[-.65,5.6,-1.6],[-.65,7,-4.5],[0,7,-5.2]];shaft('B',4.35,6.45,F+.9,F+1.78,.35,3.6,.006);shaft('S',-.5,.5,6.5,7.55,.35,2.6,.004);shaft('S',-.5,.5,3.7,4.75,.35,2.6,.004)},
+    boot(){linen=new Linen(W(),scene);H().line=[[0,0,-.9],[-.65,0,-1.6],[-.65,1.4,-4.5],[0,1.4,-5],[.65,1.4,-4.5],[.65,2.8,-1.6],[0,2.8,-1.1],[-.65,2.8,-1.6],[-.65,4.2,-4.5],[0,4.2,-5],[.65,4.2,-4.5],[.65,5.6,-1.6],[0,5.6,-1.1],[-.65,5.6,-1.6],[-.65,7,-4.5],[0,7,-5.2]]},
     step(dt){linen?.update(dt,P,H().list,snd,W().zones.Y.visible);if((G.nf=(G.nf||0)-dt)<0){G.nf=.35;if(H().list.some(z=>!z.dead&&z.state!=='idle')){H().way??=floors(W(),...FL);H().way.set(P.x,P.z,P.gy)}}for(const b of BD)b?.step(dt);const h=D().heli;if(h?.visible){const u=h.userData;u.t+=dt;h.position.set(-34+u.t*6.5,30+u.t*.7,48+u.t*3.2);h.rotation.set(.06,-Math.PI/2-.45,.10,'YXZ');u.r.rotation.y+=dt*32;G.rot?.set(Math.max(0,.85-Math.abs(u.t-3)*.06),.15)}},
     zoneAt(x,y,z){const b=-z;if(b<-.2)return'Y';if(x<1.4)return'S';return b>5.85?'A':'B'},
     groundY(x,z,y){const b=-z;if(b<.1){if(b>-2.35)return 0;return b<-3.1?-.42:-.42*(-2.35-b)/.75}if(x>1.4)return 7;if(b>=4.4)return y<2.6?1.4:y<5.5?4.2:7;if(b<=1.7)return y<1.4?0:y<4.2?2.8:5.6;const t=(b-1.7)/2.7,c=x<0?[1.4*t,2.8+1.4*t,5.6+1.4*t]:[1.4+1.4*(1-t),4.2+1.4*(1-t),7+1.4*(1-t),0];let r=c[0];for(const v of c)if(Math.abs(v-y)<Math.abs(r-y))r=v;return r},

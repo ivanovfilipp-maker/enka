@@ -1,4 +1,6 @@
 // First-person hands: crowbar, pistol, torch.
+import {setGrip,finger,supportHand,sample as key} from './handling.js';
+import {finish} from './finish.js';
 import * as THREE from 'three';
 import{Hand,loadHand,palmQ,FLAT,FOREARM}from'./hand.js';
 const V3=THREE.Vector3,Qt=THREE.Quaternion,M4=THREE.Matrix4,E3=THREE.Euler,tm=new M4(),tn=new M4(),tv=new V3(),tw=new V3(),tq=new Qt(),ONE=new V3(1,1,1),MIR=new M4().makeScale(-1,1,1);
@@ -15,11 +17,26 @@ const SHAPE={
   petal:{s:[{b:[-.026,-.001,-.03,.026,.010,.03]}],sw:3.1,flo:1},medkit:{s:[{c:[-.05,.232,0,.05,.232,0,.009]}],kg:1.2,alt:[[[0,.254,0],[1,0,0],[0,-1,.1]]]},pistol:{sw:1.5,flo:1,kg:.6}};
 // each weapon in its own frame: where the right palm sits, where the left one holds, how it is carried and aimed
 const LONG={
-  shotgun:{hr:[[-.027,.004,-.048],[0,.968,.25],[1,0,.12]],L:{p:[-.012,.038,.405],S:[-.704,.774,.51],N:[.30,.80,-.80],s:[{c:[0,.067,.30,0,.067,.46,.0185]}],pose:'jar'},hip:[.118,-.205,-.29],ads:[0,-.1235,-.31],mz:[0,.099,.54],ej:[-.03,.085,.10],kz:1.7,rl:.60},
-  rifle:{hr:[[-.027,-.052,-.099],[0,.945,.33],[1,0,.12]],L:{p:[-.013,-.016,.262],S:[-.704,.774,.51],N:[.30,.80,-.80],s:[{b:[-.0215,-.003,.15,.0215,.034,.32]}],pose:'jar'},hip:[.112,-.155,-.245],ads:[0,-.0835,-.27],mz:[0,.03,.61],ej:[-.03,.045,.06],kz:.62,rl:2.1,M:{p:[-.030,-.125,.150],S:[.05,.93,-.36],N:[.62,-.20,-.76],s:[{c:[0,-.02,.086,0,-.19,.135,.022]}]}}};
+  shotgun:{hip:[.144,-.195,-.300],ads:[0,-.117,-.335],mz:[0,.099,.54],ej:[-.03,.085,.10]},
+  rifle:{hip:[.137,-.149,-.29],ads:[0,-.084,-.29],mz:[0,.03,.61],ej:[-.03,.045,.06]}};
+// Local offsets for magazine release, insertion, lock and return to shoulder.
+// Time followed by lateral, lift, distance, pitch, yaw and roll.
+const PISTOL=[
+  [0,0,0,0,0,0,0],[.095,-.025,.052,.014,.14,.13,-.21],[.173,-.048,.077,.032,.22,.21,-.39],
+  [.223,-.046,.073,.028,.19,.184,-.355],[.362,-.030,.066,.026,.153,.16,-.30],
+  [.50,-.048,.079,.023,.235,.196,-.36],[.585,-.049,.082,.023,.219,.18,-.37],
+  [.608,-.046,.091,.015,.236,.175,-.336],[.66,-.041,.071,.012,.21,.149,-.254],
+  [.765,-.024,.053,.013,.115,.12,-.14],[.842,-.033,.05,.053,.142,.066,-.13],
+  [.883,-.029,.047,.028,.106,.047,-.108],[.956,.003,-.006,-.008,-.021,-.002,.019],[1,0,0,0,0,0,0]];
+const RIFLE=[
+  [0,0,0,0,0,0,0],[.102,-.018,.039,-.039,.07,.082,-.32],[.204,-.035,.082,-.067,.138,.14,-.61],
+  [.272,-.038,.071,-.056,.157,.152,-.56],[.40,-.024,.057,-.052,.099,.092,-.43],
+  [.511,-.03,.070,-.076,.118,.142,-.54],[.585,-.041,.079,-.072,.126,.17,-.587],
+  [.625,-.043,.094,-.087,.15,.167,-.56],[.66,-.04,.081,-.075,.124,.146,-.48],
+  [.767,-.092,.007,-.075,.015,-.024,.77],[.827,-.105,.009,-.048,.075,-.055,.80],
+  [.873,-.082,.015,-.065,.026,-.014,.636],[.976,.003,-.004,.002,-.012,.003,-.021],[1,0,0,0,0,0,0]];
 const cl=(x,a,b)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{const t=cl((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 class Sp{constructor(k,d){this.k=k;this.d=d;this.x=0;this.v=0}step(dt,t=0){const n=Math.ceil(dt/.008);for(let i=0;i<n;i++){const h=dt/n;this.v+=((t-this.x)*this.k-this.v*this.d)*h;this.x+=this.v*h}return this.x}}
-const key=(K,t)=>{let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1],u=ss(a[0],b[0],t);return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u)};
 const SETS={pistol:['pistol','slide','mag'],gunS:['m37','m37p'],gunA:['ak','akmag']};
 export class View{
   constructor(cam,w,sh){this.cam=cam;this.w=w;this.sh=sh;this.R=new THREE.Group();this.L=new THREE.Group();cam.add(this.R,this.L);this.item=null;this.torch=false;this.t=0;this.bob=0;this.ads=0;this.up=0;this.lup=0;this.sw=0;this.rl=0;
@@ -33,12 +50,37 @@ export class View{
     const lg=new THREE.Group();lg.rotation.y=Math.PI;this.L.add(lg);const lh=this.lh=new THREE.Group();this.hl=new Hand(true);lh.add(this.hl.g);this.tor=prop('torch');lh.add(this.tor);lg.add(lh);this.grip();
     this.lens=new THREE.Mesh(new THREE.CircleGeometry(.0175,16),new THREE.MeshBasicMaterial({color:new THREE.Color(6,5.6,4.8)}));this.lens.position.z=.0905;lh.add(this.lens);
     this.prop=prop;this.held={};this.hands=[new Hand(),new Hand(true)];this.tg=new THREE.Group();this.cam.add(this.tg);if(this.cart)this.tg.add(this.cart);for(const h of this.hands){h.g.visible=false;this.tg.add(h.g)}
-    this.R.visible=this.L.visible=false}
+    this.R.visible=this.L.visible=false;finish(this)}
   // where the hands sit on each item, in the item's own frame (x left, y up, z forward)
-  grip(){this.hl.place([-.024,-.008,-.012],[0, .765, .644],[.995, .1, .05]).pose('tor');this.lh.rotation.x=-.35;const p=this.item==='pistol',l=LONG[this.item];if(l){this.hr.place(...l.hr).pose('pis');return}this.hr.place(p?[-.026,-.052,-.066]:[-.024,-.074,-.068],[0,.945,.33],[1,0,p?.12:.05]).pose(p?'pis':'bar')}
-  equip(i){this.item=i;this.grip();this.up=0;this.R.visible=!!i;this.bar.visible=i==='bar';this.pis.visible=i==='pistol';for(const k in this.long3)this.long3[k].g.visible=i===k;this.long=!!LONG[i];if(!this.act&&!this.tk)this.hands[1].g.visible=false;if(this.cart)this.cart.visible=false;this.rl=0;this.sw=0;this.pump=0}
+  grip(){setGrip(this)}
+  cancelReload(){
+    this.rl=this.st=this.fin=this.tl=this.shellCount=this.pump=this.pb=0;
+    this.rk=false;this.clip=0;this.bolt?.(0);
+    for(const m of [this.mag,this.long3.rifle?.mv,this.long3.shotgun?.mv])if(m){
+      m.visible=true;m.position.set(0,0,0);m.quaternion.identity()
+    }
+    if(this.cart)this.cart.visible=false;
+    if(!this.act&&!this.tk&&!this.ts&&!this.hlT)this.hands[1].g.visible=false
+  }
+  equip(i){
+    this.next=null;this.lower=0;this.cancelReload();this.item=i;this.grip();this.up=0;
+    this.R.visible=!!i;this.bar.visible=i==='bar';this.pis.visible=i==='pistol';
+    for(const k in this.long3)this.long3[k].g.visible=i===k;
+    this.long=!!LONG[i];this.sw=this.sl=this.squeeze=this.index=this.bracePM=0;
+    for(const spring of [this.kp,this.kr,this.kz])spring.x=spring.v=0
+  }
+  // Only defer the visible model. An immediate trigger or reload uses the new weapon.
+  change(i){
+    if(!this.item||!this.R.visible||this.stow||this.rl||this.up<.62){this.equip(i);return}
+    this.next=i;this.lower=0
+  }
+  drawNow(){if(this.next)this.equip(this.next)}
+  startReload(){
+    this.drawNow();this.rl=.001;this.st=this.shellCount=this.fin=this.tl=0;
+    this.rk=this.empty;this.reloadBrace=this.bracePM;this.lj=0
+  }
   // while both hands are on something the torch hangs on the chest
-  get clip(){return this._c||this.long||this.hlT>0?1:0}
+  get clip(){return this._c||this.long||this.hlT>0||(this.item==='pistol'&&(this.ads>.07||this.torch&&this.bracePM>.02&&!this.rl))?1:0}
   set clip(v){this._c=v}
   all(v){for(const o of[this.bar,this.pis,...Object.values(this.long3).map(l=>l.g)])o.visible=v;if(this.cart)this.cart.visible=v}
   muzzle(){return this.long3[this.item]?.mz||this.muz}
@@ -92,7 +134,13 @@ export class View{
   tossStep(dt){const s=this.ts,h=this.hands[0];s.t+=dt;const u=Math.min(1,s.t/.66),k=key([[0,.24,-.50,-.22, .0,.8,-.6, -.6,-.4,-.6],[.32,.27,.00,-.24, .10,1,.35, -.45,.2,-.9],[.52,.12,.05,-.52, -.05,.55,-.85, -.25,-.75,-.55],[.70,-.03,-.17,-.52, -.30,-.45,-.85, -.10,-.85,.40],[1,-.02,-.55,-.34, -.2,-.6,-.7, 0,-.8,.6]],u);
     // finger direction and palm normal give the hand, the bottle sits in it
     const F=tv.set(k[3],k[4],k[5]).normalize(),N=tw.set(k[6],k[7],k[8]).normalize(),S=new V3().crossVectors(F,N),q=palmQ(S,N,tq),p=new V3(k[0],k[1],k[2]);h.g.visible=true;h.set(p,q);
-    const gi=this.bg??=new M4().compose(new V3(.056,.10,.010),palmQ(new V3(0,1,0),new V3(-1,0,.1)),ONE).invert();tm.compose(p,q,ONE).multiply(gi).decompose(s.it.position,s.it.quaternion,tw);s.it.visible=!!s.cb;if(s.cb&&u>.52){const f=s.cb;s.cb=null;s.it.visible=false;f();h.pose('open')}if(u>=1){h.g.visible=false;this.tg.remove(s.it);this.ts=null;this.stow=0}}
+    const gi=this.bg??=new M4().compose(new V3(.056,.10,.010),palmQ(new V3(0,1,0),new V3(-1,0,.1)),ONE).invert();tm.compose(p,q,ONE).multiply(gi).decompose(s.it.position,s.it.quaternion,tw);s.it.visible=!!s.cb;if(s.cb&&u>.52){const f=s.cb;s.cb=null;s.it.visible=false;f()}const close=FLAT('jar'),op=FLAT('open'),rest=FLAT('rest');
+    for(let j=0;j<h.cur.length;j++){
+      const lag=j<12?(3-(j/3|0))*.011:0;
+      const a=ss(.443+lag,.573+lag,u),b=ss(.67,.96,u);
+      h.cur[j]=lerp_(lerp_(close[j],op[j],a),rest[j],b)
+    }
+    h.apply();if(u>=1){h.g.visible=false;this.tg.remove(s.it);this.ts=null;this.stow=0}}
   // open palm on a door, following it while it goes. f(): {p,F,N}
   touch(f,o={}){if(this.act||this.tk)return;const L=(!this.torch||this.long)&&this.item,k=[{a:.27,b:.27+(o.hold??.45),f,pose:o.pose||'palm',off:o.off}];this.plant({T:.27+(o.hold??.45)+.32,[L?'L':'R']:k})}
   // both hands on the crowbar: drive it behind the end of a board, lean back, let go a little, drive it deeper, tear it off
@@ -123,65 +171,154 @@ export class View{
     const G=a.G??=new M4();G.compose(pa.lerp(pb,g),qa.slerp(qb,g),ONE);this.hOf(I,G,false,H).decompose(R.m.position,R.m.quaternion,tv);R.g.visible=true;const B=FLAT('bar'),sq=1+.05*st;for(let i=0;i<a.f.length;i++)a.f[i]=(B[i]+(a.fR[i]-B[i])*g)*(i<12?sq*(1-.18*Math.sin(Math.PI*g)):1);R.pose(a.f);
     const l=ss(.22,.60,t)*(1-ss(1.98,2.36,t));L.g.visible=l>.01;if(l>.01){this.hang(a.E2??=new M4(),{x:.22,y:-.60}).decompose(pa,qa,tv);this.hOf(I,a.gL,true,H).decompose(pb,qb,tv);L.m.position.copy(pa).lerp(pb,l);L.m.position.y+=.03*Math.sin(Math.PI*l);L.m.quaternion.copy(qa).slerp(qb,ss(0,.85,l));const O=FLAT('rest'),c=ss(.80,1,l);for(let i=0;i<a.f.length;i++)a.f[i]=(O[i]+(a.fL[i]-O[i])*c)*(i<12?1+.05*st:1);L.pose(a.f)}
     if(t>=2.58){R.g.visible=L.g.visible=false;a.it.visible=false;this.tg.remove(a.it);this.act=null;this.clip=0;this.strain=0;a.done?.()}}
-  // the left hand brings a fresh magazine from the belt, drives it home and, if the slide is locked back, lets it go
-  reloadHand(){const u=this.rl,h=this.hands[1],T=this.fastRl?1.0:1.7,AX=[0,-.980,-.199];this.clip=u<.93?1:0;this.cam.updateMatrixWorld();this.R.updateWorldMatrix(true,true);const ci=tn.copy(this.cam.matrixWorld).invert(),I=this.rI??=new M4();I.multiplyMatrices(ci,this.pis.matrixWorld);
-    // old magazine drops by its own weight, the new one comes up the same way
-    const f=Math.max(0,(u-.17)*T),dr=4.4*f*f,nw=u>.40,ins=nw?.115*(1-ss(.52,.585,u))+.02*(1-ss(.585,.605,u))*0:0,M=this.mag;M.visible=nw?u>.40:dr<.7;const d=nw?ins:dr;M.position.set(0,AX[1]*d,AX[2]*d);
-    // palm under the base plate, fingers up the front
-    const GM=this.gmM??=grM([[-.030,-.106,-.043],[-.42,.10,.90],[.10,.985,-.05]]),GS=this.gmS??=grM([[-.026,.052,-.060],[.77,-.045,-.60],[.10,-.97,.20]]);this.fmM??=Hand.fit([{b:[-.0105,-.0965,-.045,.0105,-.01,-.012]}],GM,'jar',{miss:'close'});this.fmS??=Hand.fit([{b:[-.0118,-.0055,-.056,.0118,.0245,-.002]}],GS,'box');
-    const H=this.rH??=new M4(),J=this.rJ??=new M4(),P=new V3(),Q=new Qt(),hang=(o)=>{this.hang(tm,o).decompose(P,Q,tv)};const set=(p,q)=>{h.m.position.copy(p);h.m.quaternion.copy(q)};let F=this.fing2??=[...FLAT('rest')];const fm=(a,b,k)=>{for(let i=0;i<F.length;i++)F[i]=a[i]+(b[i]-a[i])*k;h.pose(F)};
-    const mg=()=>{J.copy(I).multiply(tm.makeTranslation(0,AX[1]*ins,AX[2]*ins));this.hOf(J,GM,true,H).decompose(pa,qa,tv)};
-    h.g.visible=u>.30&&u<.995;if(u<.30)return;
-    if(u<.52){// up from the belt with the magazine in the hand
-      mg();hang({x:.16,y:-.50,z:-.20});const k=ss(.30,.50,u);set(P.lerp(pa,k),Q.slerp(qa,ss(.1,.95,k)));fm(this.fmM,this.fmM,0);if(k<.97){h.m.updateMatrix();const inv=this.iOf(tm.compose(h.m.position,h.m.quaternion,ONE).clone(),GM,true,J);J.premultiply(tm.copy(I).invert()).decompose(M.position,M.quaternion,tv);M.visible=true}else M.quaternion.identity()}
-    else if(u<.70){M.quaternion.identity();mg();const sl=.012*Math.sin(Math.PI*cl((u-.585)/.05,0,1));pa.y-=sl;set(pa,qa);fm(this.fmM,FLAT('palm'),ss(.56,.60,u))}
-    else if(this.rk){const pull=.034*ss(.77,.84,u)*(1-ss(.84,.86,u)*0);mg();const a0=pa.clone(),q0=qa.clone();J.copy(I).multiply(tm.makeTranslation(0,0,-pull));this.hOf(J,GS,true,H).decompose(pb,qb,tv);if(u<.86){const k=ss(.70,.77,u);a0.lerp(pb,k);a0.y-=.05*Math.sin(Math.PI*k);a0.x-=.0;set(a0,q0.slerp(qb,k));fm(FLAT('palm'),this.fmS,k)}else{hang({x:.17,y:-.55});const k=ss(.87,.99,u);set(pb.lerp(P,k),qb.slerp(Q,k));fm(this.fmS,FLAT('rest'),k)}}
-    else{mg();hang({x:.17,y:-.55});const k=ss(.70,.92,u);set(pa.lerp(P,k),qa.slerp(Q,k));fm(FLAT('palm'),FLAT('rest'),k)}}
-  swing(){if(this.sw)return false;this.sw=.001;this.hitDone=false;this.alt=!this.alt;return true}
+  swing(){this.drawNow();if(this.sw)return false;this.sw=.001;this.hitDone=false;this.alt=!this.alt;return true}
   // a blow: where the fist goes and where the bar points; the fist itself stays in line with the forearm
   swingPose(u){const K=this.alt?[[0,.24,-.12,-.36,.20,.90,.38],[.24,.30,.03,-.27,.46,.76,.46],[.37,.15,.01,-.49,-.20,.76,-.62],[.44,.03,-.05,-.55,-.72,.44,-.54],[.56,-.12,-.15,-.47,-.95,-.12,-.30],[.74,-.02,-.24,-.42,-.80,.30,-.52],[1,.12,-.22,-.42,-.30,.80,-.50]]:[[0,.10,-.14,-.38,-.30,.90,.30],[.24,-.10,.0,-.34,-.76,.60,.26],[.37,.02,.0,-.50,-.34,.76,-.56],[.44,.13,-.04,-.55,.34,.62,-.71],[.56,.28,-.10,-.45,.88,.26,-.40],[.74,.24,-.20,-.40,.60,.60,-.52],[1,.18,-.20,-.42,.20,.85,-.48]];
-    const k=key(K,u),w=ss(0,.17,u)*(1-ss(.72,1,u)),p=pa.set(k[0],k[1],k[2]),d=pb.set(k[3],k[4],k[5]).normalize(),f=pc.set(k[0]-.27,k[1]+.46,k[2]+.05).normalize();f.addScaledVector(d,-f.dot(d)).normalize();const N=pd.crossVectors(d,f);tm.compose(p,palmQ(d.clone(),N.clone(),qa),ONE);
+    const k=key(K,u),w=ss(0,.19,u)*(1-ss(.68,1,u)),p=pa.set(k[0],k[1],k[2]),d=pb.set(k[3],k[4],k[5]).normalize(),f=pc.set(k[0]-.27,k[1]+.46,k[2]+.05).normalize();f.addScaledVector(d,-f.dot(d)).normalize();const N=pd.crossVectors(d,f);tm.compose(p,palmQ(d.clone(),N.clone(),qa),ONE);
     // the whole right-hand group follows the fist
     const g=this.hr.m;g.updateMatrix();const loc=tn.makeRotationY(Math.PI).multiply(g.matrix).invert();tm.multiply(loc).decompose(pa,qa,tv);this.R.position.lerp(pa,w);qb.copy(this.R.quaternion).slerp(qa,w);this.R.quaternion.copy(qb)}
-  kick(k=1){const a=(this.ads>.5?.7:1)*k,l=LONG[this.item];this.kz.v+=1.9*a*(l?.8:1);this.kp.v+=(l?1.5:2.5)*a;this.kr.v+=(Math.random()-.5)*3*a;this.sl=1;if(this.item==='shotgun')this.pump=.60}
-  update(dt,o){this.t+=dt;const t=this.t;let ev=0;this.up=Math.min(1,this.up+dt*2.6);this.lup+=((this.torch&&!this.clip?1:0)-this.lup)*(1-Math.exp(-dt*7));this.ads+=((o.ads&&this.item!=='bar'&&this.item&&!this.rl&&!this.hlT?1:0)-this.ads)*(1-Math.exp(-dt*12));
-    const A=ss(0,1,this.ads),h=1-A,run=this.run=(this.run||0)+((o.sprint?1:0)-(this.run||0))*(1-Math.exp(-dt*8));// Ease the arms in and out of a stride. Keep the sight stable when aiming.
+  kick(k=1){
+    const a=(1-.32*this.ads)*k,rifle=this.item==='rifle';
+    this.kz.v+=a*(rifle?1.68:this.long?1.24:1.94);
+    this.kp.v+=a*(rifle?2.42:this.long?1.87:4.65);
+    this.kr.v+=a*((Math.random()-.5)*1.3-(rifle?.43:.86));
+    this.sl=1;this.squeeze=1.22;
+    if(this.item==='shotgun')this.pump=.60
+  }
+  update(dt,o){
+    if(this.next){
+      this.lower+=dt/.135;
+      if(this.lower>=1||this.rl||this.ts||this.tk||this.act||this.hlT)this.drawNow()
+    }
+    this.t+=dt;const t=this.t;let ev=0;this.up=Math.min(1,this.up+dt*2.6);this.lup+=((this.torch&&!this.clip?1:0)-this.lup)*(1-Math.exp(-dt*7));this.ads+=((o.ads&&this.item!=='bar'&&this.item&&!this.rl&&!this.hlT&&!this.next&&!this.stow?1:0)-this.ads)*(1-Math.exp(-dt*12));
+    const A=ss(0,1,this.ads),h=1-A,run=this.run=(this.run||0)+((o.sprint&&!o.ads&&!o.body?.fire&&!this.sw&&!this.rl?1:0)-(this.run||0))*(1-Math.exp(-dt*8));// Ease the arms in and out of a stride. Keep the sight stable when aiming.
     this.stride=(this.stride||0)+(o.v-(this.stride||0))*(1-Math.exp(-dt*10));
     this.bob+=dt*o.step;const b=this.bob,am=this.stride*(h*.85+.06),nar=cl((1.35-o.asp)/.85,0,1);
-    const lx=this.lx.step(dt,cl(o.vx,-3,3)),ly=this.ly.step(dt,cl(o.vy,-3,3)),kz=this.kz.step(dt),kp=this.kp.step(dt),kr=this.kr.step(dt),sl_=this.sto=(this.sto||0)+((this.stow||0)-(this.sto||0))*(1-Math.exp(-dt*13)),low=Math.max(1-ss(0,1,this.up),sl_);this.nar=nar;
+    const lx=this.lx.step(dt,cl(o.vx,-3,3)),ly=this.ly.step(dt,cl(o.vy,-3,3)),kz=this.kz.step(dt),kp=this.kp.step(dt),kr=this.kr.step(dt),sl_=this.sto=(this.sto||0)+((this.stow||0)-(this.sto||0))*(1-Math.exp(-dt*13)),low=Math.max(1-ss(0,.935,this.up),sl_,ss(0,1,this.lower));this.nar=nar;
     let x,y,z,rx,ry,rz;
-    if(this.item==='pistol'){x=(.115-nar*.045)*h;y=-.135*h-.0245*A;z=-.40*h-.37*A;rx=0;ry=.05*h;rz=-.04*h;x+=run*-.02;y+=run*-.06;rx-=run*.45;
-      if(this.rl){this.rl+=dt/(this.fastRl?1.0:1.7);const u=this.rl,k=ss(0,.15,u)*(1-ss(.82,1,u));rz+=k*-.5;rx+=k*.45;y+=k*.05;x-=k*.03;const s=u>.18?u>.60?u>.8?3:2:1:0;if(s!==this.st){this.st=s;ev=s}if(s===2&&this.lj!==1){this.lj=1;this.kp.v+=1.6;this.kz.v-=.9}if(u<.2){this.lj=0;this.rk=this.empty}if(u>=1){this.rl=0;ev=4;this.mag.position.set(0,0,0);this.mag.visible=true;this.clip=0;this.hands[1].g.visible=false}}}
-    else if(this.long){const l=LONG[this.item];x=lerp_(l.hip[0]-nar*.045,l.ads[0],A);y=lerp_(l.hip[1],l.ads[1],A);z=lerp_(l.hip[2],l.ads[2],A);rx=.012*h;ry=.035*h;rz=-.03*h;x+=run*-.02;y+=run*-.05;rx-=run*.28;ry+=run*.42;if(this.rl)[ev,x,y,rx,ry,rz]=this.longRl(dt,x,y,rx,ry,rz)}
-    else{x=.19-nar*.075;y=-.17;z=-.43;rx=-.25;ry=.12;rz=.10;y+=run*-.05;rx+=run*-.25;
-      if(this.sw){this.sw+=dt/.62;const u=this.sw;if(u>.40&&!this.hitDone){this.hitDone=true;ev=10}if(u>=1)this.sw=0}}
+    if(this.item==='pistol'){
+      x=(.111-nar*.045)*h;y=-.112*h-.025*A;z=-.387*h-.395*A;
+      rx=.033*h;ry=.092*h;rz=-.065*h;
+      if(this.rl){
+        const u=this.rl+=dt/(this.fastRl?1:1.7);
+        const phase=u>.80?3:u>.60?2:u>.18?1:0;
+        if(phase!==this.st){
+          this.st=phase;
+          if(phase!==3||this.rk)ev=phase;
+          if(phase===2){this.kp.v+=.86;this.kz.v-=.35}
+        }
+        this.clip=u<.944?1:0;
+        if(u>=1){this.bracePM=this.torch?0:1;this.cancelReload();ev=4}
+      }
+    }else if(this.long){
+      const l=LONG[this.item];
+      x=lerp_(l.hip[0]-nar*.045,l.ads[0],A);y=lerp_(l.hip[1],l.ads[1],A);z=lerp_(l.hip[2],l.ads[2],A);
+      rx=.021*h;ry=.088*h;rz=-.062*h;
+      if(this.rl){
+        const prev=this.rl;
+        if(this.item==='shotgun'){
+          if(this.fin){
+            this.fin-=dt;
+            if(this.fin<=0){this.cancelReload();ev=4}
+          }else{
+            this.rl+=dt/(this.fastRl?.43:.60);
+            if(prev<.50&&this.rl>=.50)ev=5;
+            if(this.rl>=1){
+              if(this.more){this.rl-=1;this.rl=Math.max(.001,this.rl);this.shellCount++}
+              else{this.fin=.42;this.pump=.42;ev=6}
+            }
+          }
+          this.tl=this.rl?Math.min(1,this.tl+dt*4.9):0;
+          const k=ss(0,1,this.tl)*(this.fin?ss(0,.32,this.fin):1);
+          const press=this.fin?0:ss(.38,.523,this.rl)*(1-ss(.523,.73,this.rl));
+          x-=k*(.03+press*.006);y+=k*(.056+press*.009);z-=.06*k;
+          rx+=k*(.133+press*.028);ry+=k*.154;rz-=k*(.825-press*.075)
+        }else{
+          const u=this.rl+=dt/(this.fastRl?1.45:2.1),phase=u>.80?3:u>.62?2:u>.22?1:0;
+          if(phase!==this.st){
+            this.st=phase;ev=phase;
+            if(phase===1)this.kp.v-=.48;
+            if(phase===2){this.kp.v+=.8;this.kz.v-=.5}
+            if(phase===3)this.kz.v+=.61
+          }
+          if(u>=1){this.cancelReload();ev=4}
+        }
+      }
+    }else{
+      x=.177-nar*.065;y=-.139;z=-.391;rx=-.27;ry=.178;rz=.092;
+      if(this.sw){this.sw+=dt/.62;const u=this.sw;if(u>.40&&!this.hitDone){this.hitDone=true;ev=10}if(u>=1)this.sw=0}
+    }
+    if(this.rl&&this.item!=='shotgun'){
+      const r=key(this.long?RIFLE:PISTOL,this.rl,this.path??=[]);
+      x+=r[0];y+=r[1];z+=r[2];rx+=r[3];ry+=r[4];rz+=r[5]
+    }
+    // The muzzle trails a turn. Elbows give on the downbeat and settle a little
+    // later. Ease these offsets out of aim to preserve bore and sight alignment.
+    const load=run*h*(1-low),stride=Math.sin(b),beat=Math.sin(2*b-.42),held=h*(1-low);
+    const lift=Math.sin(Math.PI*ss(.26,1,this.up))*(1-sl_);
+    const raise=Math.sin(this.ads*Math.PI)*(this.rl?0:1);
+    x+=load*(this.long?-.034:.01)+.016*low+lift*.027+raise*.013;
+    y+=load*(this.long?-.035:-.065)+.014*lift-.012*raise;
+    z+=.047*low+.022*load-.021*lift+.018*raise;
+    rx-=load*(this.long?.24:.43)-.032*lift;
+    ry+=load*(this.long?.42:.22)+.10*low-.064*lift;
+    rz-=load*(this.long?.26:.21)+.27*low-.12*lift+.115*raise;
+    const still=held*(1-.72*this.stride)*(this.rl?.18:1);
+    rx+=.0045*Math.sin(t*1.7+.48)*still+.019*beat*am;
+    ry+=.004*Math.sin(t*.88+.22)*still+.019*stride*am;
+    rz+=.008*Math.sin(t*.91-.51)*still+.026*load*Math.sin(b+.52);
     const stepDrop=.5+.5*Math.cos(2*b-.24);
-    x+=Math.sin(b)*.010*am+Math.sin(t*.9)*.002*h;
-    y+=-stepDrop*.012*am+Math.sin(t*1.7)*.0024*(h+.1)-low*.28;
-    z+=kz*.42-.006*am*Math.sin(2*b);
+    x+=stride*.014*am+Math.sin(t*.9)*.002*still;
+    y+=-stepDrop*.012*am+Math.sin(t*1.7)*.0026*still-low*.28;
+    z+=kz*(this.long?.53:.57)-.009*am*Math.sin(2*b);
     rz+=.019*Math.sin(b-.35)*am;
-    this.R.position.set(x+lx*-.004,y+ly*.003,z);this.R.rotation.set(rx+kp*.10*(h*.5+.5)+ly*.012*h-low*.5,ry+lx*.016*h,rz+kr*.05-lx*.02*h,'YXZ');
+    // Body motion stays in camera space. Ease it out before sights line up.
+    const P=o.body,free=P&&!P.dead&&!P.lock&&!this.act&&!this.tk&&!this.ts&&!this.hlT&&!this.rl&&!this.sw;
+    const w=free?h*(1-low):0, ease=1-Math.exp(-dt*12);
+    this.wall=lerp_(this.wall||0,free&&!P.fire?P.wall:0,ease);
+    this.tight=lerp_(this.tight||0,free?P.side:0,ease);
+    const shield=free?w*ss(0,.27,P.brace)*(1-ss(.36,.52,P.brace)):0;
+    if(w){
+      const tuck=this.wall*w,side=this.tight*w,fatigue=P.effort*w,wound=w*cl((.56-P.hp/P.hpMax)*1.7+P.hurt*.65,0,1);
+      const dip=P.land*w,breath=Math.sin(t*4.5)*fatigue;
+      x+=-.035*side-.025*tuck+.013*breath;
+      z+=tuck*(this.long?.104:.082)+.02*dip+.032*shield;
+      y+=.009*breath-.024*tuck-.032*wound-.027*dip+(this.long?.035:-.036)*shield;
+      rx+=-.24*tuck-.09*dip-.075*wound+.028*breath;
+      ry+=.28*tuck+.12*side;rz+=-.21*tuck-.16*side+.115*wound-.25*shield;
+    }
+    this.R.position.set(x+lx*-.004*h-kr*.056,y+ly*.003*h+kp*.044,z);this.R.rotation.set(rx+kp*(.64-.16*A)+ly*.012*h-low*.58,ry+lx*.016*h-kr*.14,rz+kr*.53-lx*.02*h,'YXZ');
     if(this.sw&&this.item==='bar')this.swingPose(this.sw);
-    this.sl=Math.max(0,this.sl-dt*13);let e=this.empty&&!this.rl?1:Math.sin(Math.min(1,this.sl)*Math.PI*.5);if(this.rl&&this.rk){const u=this.rl;e=u<.86?1+.12*ss(.76,.84,u):1-ss(.86,.885,u)}this.slide.position.z=-.030*e;
-    const pu=0;if(this.long)this.longStep(dt);const l=ss(0,1,this.lup);this.L.visible=l>.02;this.L.position.set(-.195+nar*.06+Math.sin(b+.6)*.008*am+lx*-.003-A*.03,-.137+pu*.05-(1-l)*.34+(.5-.5*Math.cos(2*b-.42))*.008*am+Math.sin(t*1.3+1)*.002-A*.03,-.45-pu*.20);this.L.rotation.set(-.02+ly*.012-pu*.25,-.07+lx*.014,.05-lx*.02,'YXZ');
-    this.R.visible=!!this.item&&sl_<.955&&!this.act?.tip;this.hr.g.visible=this.ghost!==1;if(this.item){(this.item==='bar'?this.bar:this.long?this.long3[this.item].g:this.pis).visible=this.ghost!==1}this.hl.g.visible=this.tor.visible=this.ghost!==2;if(this.tk)this.takeStep(dt);if(this.ts)this.tossStep(dt);if(this.act)this.actStep(dt);if(this.rl&&this.item==='pistol')this.reloadHand();if(this.long)this.longHand();if(this.hlT)this.healStep(dt);this.arms();return ev}
-  // reloading a long gun: shells one by one, or the whole magazine
-  longRl(dt,x,y,rx,ry,rz){let ev=0;const u0=this.rl;if(this.item==='shotgun'){if(this.fin){this.fin-=dt;if(this.fin<=0){this.fin=0;this.rl=0;ev=4}}else{this.rl+=dt/(this.fastRl?.43:.60);if(u0<.50&&this.rl>=.50)ev=5;if(this.rl>=1){if(this.more)this.rl=.001;else{this.fin=.42;this.pump=.42;ev=6}}}this.tl=(this.tl||0)+(1-(this.tl||0))*(1-Math.exp(-dt*9));const k=this.fin?this.fin/.42:this.tl;return[ev,x-.02*k,y+.045*k,rx+.20*k,ry+.10*k,rz-.42*k]}
-    this.rl+=dt/(this.fastRl?1.45:2.1);const u=this.rl,k=ss(0,.14,u)*(1-ss(.84,1,u)),s=u>.22?u>.62?u>.80?3:2:1:0;if(s!==this.st){this.st=s;ev=s;if(s===1)this.kp.v-=.8;if(s===2){this.kp.v+=1.4;this.kz.v-=.6}if(s===3)this.kz.v+=1.}if(u>=1){this.rl=0;ev=4;const M=this.long3.rifle.mv;M.visible=true;M.position.set(0,0,0);M.quaternion.identity()}return[ev,x-.02*k,y+.06*k,rx+.24*k,ry+.06*k,rz-.38*k]}
-  longStep(dt){const l=this.long3[this.item];if(!this.rl)this.tl=0;if(this.item==='shotgun'){this.pump=Math.max(0,this.pump-dt);const b=this.pump>0?Math.sin(cl((.44-this.pump)/.36,0,1)*Math.PI):0;this.pb=b;l.mv.position.z=-.085*b;if(b>.02){this.R.rotation.x+=b*.035;this.R.position.z+=b*.012}}else this.pb=0}
-  longHand(){const h=this.hands[1],D=LONG[this.item],l=this.long3[this.item];if(this.tk||this.act||this.ts||this.hlT){if(this.cart)this.cart.visible=false;return}const on=this.R.visible;h.g.visible=on;this.cart.visible=false;if(!on)return;
-    this.cam.updateMatrixWorld();this.R.updateWorldMatrix(true,true);const ci=tn.copy(this.cam.matrixWorld).invert(),I=this.lI??=new M4(),H=this.lH??=new M4();I.multiplyMatrices(ci,l.g.matrixWorld);const g=D.g??=grM([D.L.p,D.L.S,D.L.N]);D.f??=Hand.fit(D.L.s,g,D.L.pose);
-    const at=(G,dx=0,dy=0,dz=0)=>{this.hOf(tp2.copy(I).multiply(tm.makeTranslation(dx,dy,dz)),G,true,H).decompose(pa,qa,tv)},set=(p,q)=>{h.m.position.copy(p);h.m.quaternion.copy(q)},F=this.fing3??=[...FLAT('rest')],mix=(a,b,k)=>{for(let i=0;i<F.length;i++)F[i]=a[i]+(b[i]-a[i])*k;h.pose(F)};
-    at(g,0,0,-.085*(this.pb||0));if(!this.rl){set(pa,qa);mix(D.f,D.f,0);return}
-    const P0=pc.copy(pa),Q0=qc.copy(qa),hang=o=>{this.hang(tm,o).decompose(pb,qb,tv)};
-    if(this.item==='shotgun'){// down to the belt, a shell between the fingers, up to the port under the receiver
-      const u=this.rl,G=D.gp??=grM([[-.012,-.052,.080],[.25,.17,.95],[-.72,.66,-.05]]),fi=this.fin?1-this.fin/.42:0;if(this.fin){hang({x:.17,y:-.46,z:-.22});const k=ss(0,.55,fi);set(pb.lerp(P0,k),qb.slerp(Q0,k));mix(FLAT('jar'),D.f,k);return}
-      at(G);hang({x:.17,y:-.44,z:-.24});const first=!this.more0&&u<.45,k=ss(.10,.44,u)*(1-ss(.60,.95,u));pa.y+=.012*ss(.44,.54,u);set(pb.lerp(pa,k),qb.slerp(qa,ss(0,.9,k)));mix(FLAT('box'),FLAT('pin'),k);if(u<.52){this.cart.visible=true;at(G);h.m.updateMatrix();tm.compose(new V3(-.004,.012,.088),new Qt(),ONE);this.iOf(tq2.compose(h.m.position,h.m.quaternion,ONE),G,true,H).multiply(tm).decompose(this.cart.position,this.cart.quaternion,tv)}
-      return}
-    // the magazine: out, away, a fresh one in, the bolt
-    const u=this.rl,G=D.gm??=grM([D.M.p,D.M.S,D.M.N]),fm=D.fm??=Hand.fit(D.M.s,G,'jar'),M=l.mv,out=ss(.24,.40,u)*(1-ss(.46,.62,u)),o=[0,-.34*out,.10*out];M.position.set(...o);M.rotation.x=.5*ss(.22,.30,u)*(1-ss(.52,.62,u));M.visible=!(u>.40&&u<.455);at(G,...o);
-    if(u<.18){const k=ss(0,.17,u);set(P0.lerp(pa,k),Q0.slerp(qa,k));mix(D.f,fm,k)}else if(u<.66){set(pa,qa);mix(fm,fm,0)}
-    else{const k=ss(.70,.93,u);P0.y-=.0;pa.lerp(P0,k);pa.y-=.05*Math.sin(Math.PI*k);pa.x+=.03*Math.sin(Math.PI*k);set(pa,qa.slerp(Q0,k));mix(fm,D.f,k)}}
+    this.sl=Math.max(0,this.sl-dt*10.6);
+    const cycle=ss(0,.38,1-this.sl)*(1-ss(.38,1,1-this.sl));
+    let e=this.empty&&!this.rl?1:cycle;
+    if(this.rl&&this.rk)e=(1+.12*ss(.78,.842,this.rl))*(1-ss(.854,.886,this.rl));
+    this.slide.position.z=-.030*e;
+    if(this.item==='rifle'&&!this.rl)this.bolt?.(.081*cycle);
+    if(this.item==='shotgun'){
+      this.pump=Math.max(0,this.pump-dt);
+      const u=.60-this.pump;
+      this.pb=this.fin?ss(.16,.262,.42-this.fin)*(1-ss(.285,.397,.42-this.fin)):ss(.154,.297,u)*(1-ss(.334,.513,u));
+      this.long3.shotgun.mv.position.z=-.085*this.pb;
+      this.R.rotation.x+=this.pb*.054;this.R.rotation.z-=this.pb*.091;
+      this.R.position.z+=this.pb*.016;this.R.position.x-=this.pb*.009
+    }
+    finger(this,dt,o);
+    const pu=run*.5+low*.17,l=ss(0,1,this.lup);this.L.visible=l>.02;this.L.position.set(-.195+nar*.06+Math.sin(b+.6)*.008*am+lx*-.003-A*.03,-.137+pu*.05-(1-l)*.34+(.5-.5*Math.cos(2*b-.42))*.008*am+Math.sin(t*1.3+1)*.002-A*.03,-.45-pu*.20);this.L.rotation.set(-.02+ly*.012-pu*.25,-.07+lx*.014,.05-lx*.02,'YXZ');
+    this.R.visible=!!this.item&&sl_<.955&&!this.act?.tip;this.hr.g.visible=this.ghost!==1;if(this.item){(this.item==='bar'?this.bar:this.long?this.long3[this.item].g:this.pis).visible=this.ghost!==1}this.hl.g.visible=this.tor.visible=this.ghost!==2;if(this.tk)this.takeStep(dt);if(this.ts)this.tossStep(dt);if(this.act)this.actStep(dt);if(this.hlT)this.healStep(dt);
+    // The free hand shields the eyes from nearby glass. Never steal a hand from an action.
+    const guard=shield>.005&&!this.long&&!this.torch&&this.lup<.05;
+    supportHand(this,dt,guard);
+    if(guard){
+      const L=this.hands[1],p=pa.set(.26-.158*shield,-.43+.432*shield,-.32+.043*shield);
+      const F=pb.set(-.72,.64,-.19).normalize(),N=pc.set(.08,-.24,-.97).normalize();
+      L.g.visible=true;L.set(p,palmQ(pd.crossVectors(F,N).normalize(),N,qa));L.pose('palm');
+    }
+    if(shield&&this.torch&&!this.long){
+      this.L.position.x+=shield*.064;this.L.position.y+=shield*.119;
+      this.L.rotation.z-=shield*.38;this.L.rotation.y-=shield*.28
+    }
+    this.guarding=guard;this.arms();return ev}
   // the left forearm across the chest, the right hand goes round it with the bandage
   sleeve(T){if(this.hlT)return;this.heal(null);this.shw=T;this.wrap.visible=false}
   heal(cb){if(this.hlT)return;this.shw=0;this.hlT=.001;this.hcb=cb;this.stow=1;const it=this.held.roll??=this.prop('roll');this.tg.add(it);it.visible=true;if(!this.wrap){const n=26,m=60,p=[],uv=[],ix=[],vc=[],d=this.hands[1].b[0],e=new V3(-.10,.0,0);const g=this.wrapG=new THREE.BufferGeometry();for(let i=0;i<=m;i++)for(let j=0;j<2;j++){const a=i/m*Math.PI*2*4.2,t=.082+i/m*.080+j*.036;p.push(a,t,.0530+.004*i/m+.0006*Math.sin(a*3));uv.push(i/m*6,j*.12);vc.push(140,138,128,255);if(i<m&&j===0){const k=i*2;ix.push(k,k+2,k+1,k+1,k+2,k+3)}}g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('vc',new THREE.BufferAttribute(new Uint8Array(vc),4,true));g.setIndex(ix);g.userData.p=p;
@@ -195,5 +332,17 @@ export class View{
     this.cam.updateMatrixWorld();L.g.updateWorldMatrix(true,true);const ci=tn.copy(this.cam.matrixWorld).invert(),B=L.b[0],A=FOREARM(),O=new V3().addScaledVector(A,.08+.05*w).applyMatrix4(B.matrixWorld).applyMatrix4(ci),E=new V3().addScaledVector(A,.18).applyMatrix4(B.matrixWorld).applyMatrix4(ci).sub(O).normalize(),U=new V3(0,1,0).addScaledVector(E,-E.y).normalize(),W=new V3().crossVectors(E,U),a=w*Math.PI*2*3.2+.9,rd=.092+.010*Math.sin(a*2),X=new V3().addScaledVector(U,Math.sin(a)*rd).addScaledVector(W,-Math.cos(a)*rd),n=X.clone().negate().normalize(),f=new V3().crossVectors(n,E).multiplyScalar(1);
     const Nn=n.clone().multiplyScalar(.8).add(new V3(-.35,0,-.1)).normalize(),Ff=new V3(-.55,.35,-.75).addScaledVector(Nn,-new V3(-.55,.35,-.75).dot(Nn)).normalize();const pr=O.clone().add(X).addScaledVector(Ff,-.062).addScaledVector(Nn,-.034);pr.y-=.40*(1-k);R.set(pr,palmQ(new V3().crossVectors(Ff,Nn),Nn,qb));R.pose('pin');it.position.copy(O).add(X);it.position.y-=.40*(1-k);it.quaternion.setFromUnitVectors(YA,E);it.visible=t<2.15;
     this.wrapG.setDrawRange(0,Math.floor(w*60)*6);if(t>=2.65){this.hlT=0;it.visible=false;this.tg.remove(it);L.g.visible=R.g.visible=false;if(!this.act&&!this.tk)this.stow=0;this.up=0;this.wrap.visible=false;const c=this.hcb;this.hcb=null;c?.()}}
-  arms(){const c=this.cam;c.updateMatrixWorld();const R=this.aR??=new V3(),F=this.aF??=new V3(),S=this.aS??=new V3();R.setFromMatrixColumn(c.matrixWorld,0);R.y=0;R.normalize();F.set(R.z,0,-R.x);for(const[h,sx,on,k]of[[this.hands[0],1,this.hands[0].g.visible,1],[this.hands[1],-1,this.hands[1].g.visible,1],[this.hr,1,this.R.visible&&this.hr.g.visible,this.armK??.65],[this.hl,-1,this.L.visible&&this.hl.g.visible,this.armK??.65]])if(on){const a=c.rotation.x*(k<1?1:.45),u=-.27*Math.cos(a)+.05*Math.sin(-a),w=.27*Math.sin(a)-.05*Math.cos(a);S.setFromMatrixPosition(c.matrixWorld).addScaledVector(R,.18*sx).addScaledVector(F,w);S.y+=u;if(h===this.hands[1]&&this.long&&!this.tk&&!this.act&&!this.ts&&!this.hlT){S.addScaledVector(R,-.05);S.y-=.17}if(h===this.hands[1]){const o=this.hlT>0;h.pl=o?[.9,-.12,.55]:this.rl&&this.long&&!this.tk&&!this.act?[.15,-1,-.25]:null;if(o){S.addScaledVector(R,-.05).addScaledVector(F,.06);S.y-=.03}else if(h.pl&&this.item==='shotgun'){S.addScaledVector(R,.02);S.y-=.10}}if(h===this.hands[0]||h===this.hands[1]){const i=h===this.hands[0]?0:1;((this.sho??=[])[i]??=new V3()).copy(S).applyMatrix4(tm.copy(c.matrixWorld).invert())}if(k<1)h.pose(h.cur);h.arm(S,R,F,sx,k)}}
+  arms(){const c=this.cam;c.updateMatrixWorld();const R=this.aR??=new V3(),F=this.aF??=new V3(),S=this.aS??=new V3();R.setFromMatrixColumn(c.matrixWorld,0);R.y=0;R.normalize();F.set(R.z,0,-R.x);for(const[h,sx,on,k]of[[this.hands[0],1,this.hands[0].g.visible,1],[this.hands[1],-1,this.hands[1].g.visible,1],[this.hr,1,this.R.visible&&this.hr.g.visible,this.armK??.65],[this.hl,-1,this.L.visible&&this.hl.g.visible,this.armK??.65]])if(on){const a=c.rotation.x*(k<1?1:.45),u=-.27*Math.cos(a)+.05*Math.sin(-a),w=.27*Math.sin(a)-.05*Math.cos(a);S.setFromMatrixPosition(c.matrixWorld).addScaledVector(R,.18*sx).addScaledVector(F,w);S.y+=u;if(h===this.hands[1]&&this.long&&!this.tk&&!this.act&&!this.ts&&!this.hlT){S.addScaledVector(R,-.034);S.y-=.20}if(h===this.hands[1]){const o=this.hlT>0;h.pl=o?[.9,-.12,.55]:this.long&&!this.tk&&!this.act?(this.longPole??=[.15,-1,-.25]):null;if(o){S.addScaledVector(R,-.05).addScaledVector(F,.06);S.y-=.03}else if(h.pl&&this.item==='shotgun'){S.addScaledVector(R,.02);S.y-=.10}}if(h===this.hands[0]||h===this.hands[1]){const i=h===this.hands[0]?0:1;((this.sho??=[])[i]??=new V3()).copy(S).applyMatrix4(tm.copy(c.matrixWorld).invert())}if(h===this.hr){
+        S.addScaledVector(R,.055);S.y-=.111;
+        h.pl=this.swingPole??=[.82,-1,-.15];
+        h.arm(S,R,F,sx,this.armK??1)
+      }else{
+        if(h===this.hands[1]&&!this.long&&!this.hlT&&!this.act&&!this.tk&&!this.ts){
+          S.y-=.11;h.pl=this.bracePole??=[.70,-1,-.19]
+        }
+        if(h===this.hl){
+          S.y-=.11;h.pl=this.torchPole??=[.45,-1,-.18];h.bendLimit=1.63
+        }else h.bendLimit=h===this.hands[1]&&!this.tk&&!this.act&&!this.ts&&!this.hlT?(this.rl?1.72:1.57):1.2;
+        h.arm(S,R,F,sx,h===this.hl?1:k)
+      }}}
 }

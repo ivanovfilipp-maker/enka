@@ -16,7 +16,7 @@ export function mover(X){
   // the height to stand on at x,z for feet at y; null: not a place to be
   function floor(x,z,y){const f=free(x,z);if(!f)return null;const g=X.world.groundY(x,z,P.base),t=top(x,z,y+.42,y+.42-g+.25);if(t!==null&&t>g+.16)return t;return f===2?null:g}
   function walls(q,r,y){for(let i=0;i<8;i++){const s=i*Math.PI/4;b.set(Math.sin(s),0,Math.cos(s));for(const h of P.cr?[.36,.8]:[.36,1.15]){const k=ray(q.x,y+h,q.z,b,r);if(k&&Math.abs(k.n.y)<.8){const l=Math.hypot(k.n.x,k.n.z)||1;q.x+=k.n.x/l*(r-k.t);q.z+=k.n.z/l*(r-k.t)}}}}
-  function land(f){const v=-P.vy;P.vy=0;P.y=P.gy=f;P.mode=f>P.base+.18?'plat':'';if(v>1.2){const k=Math.min(1,v/6);jolt(0,-.55*k,(Math.random()-.5)*.3*k,1.5*k);X.view.ly.v+=26*k;snd.play('step_'+X.ch.surface(P.x,P.gy,P.z),.5+.5*k,{rate:.9});if(k>.6)snd.play('cloth',.4)}}
+  function land(f){const v=-P.vy;P.vy=0;P.y=P.gy=f;P.mode=f>P.base+.18?'plat':'';if(v>1.2){const k=Math.min(1,v/6);P.land=k;jolt(0,-.55*k,(Math.random()-.5)*.3*k,1.5*k);X.view.ly.v+=26*k;snd.play('step_'+X.ch.surface(P.x,P.gy,P.z),.5+.5*k,{rate:.9});if(k>.6)snd.play('cloth',.4)}}
   // off the ground or on top of something: replaces the ordinary step
   function step(dt){const k=1-Math.exp(-dt*9);if(P.mode==='climb')return climbStep(dt);
     p.set(P.x+P.vx*dt,0,P.z+P.vz*dt);walls(p,.25,P.y);X.world.push(p,.25,P.y,true);X.ch.bounds(p);

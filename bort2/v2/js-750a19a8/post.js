@@ -8,20 +8,27 @@ export class Post{
       void main(){vec2 d=v-.5;float r=dot(d*vec2(uAsp,1.),d*vec2(uAsp,1.))*4./(uAsp*uAsp+1.);vec3 c;
         float n=h(gl_FragCoord.xy+fract(uTime)*91.7);
         if(uFx>.5&&length(uVel)>.0008){c=vec3(0.);for(int i=0;i<4;i++)c+=textureLod(t,v+uVel*((float(i)+n)/4.-.5),0.).rgb;c*=.25;}else{c=textureLod(t,v,0.).rgb;float k=max(0.,r-.30)*.0026*uCin;c.r=textureLod(t,v+d*k,0.).r;c.b=textureLod(t,v-d*k,0.).b;}
-        if(uFx>.5){vec2 p=1./uRes;vec3 b=(textureLod(t,v+p,0.).rgb+textureLod(t,v-p,0.).rgb+textureLod(t,v+vec2(p.x,-p.y),0.).rgb+textureLod(t,v+vec2(-p.x,p.y),0.).rgb)*.25;c=max(c+(c-min(b,vec3(6.)))*.28,0.);}
+        if(uFx>.5){vec2 p=1./uRes;vec3 b=(textureLod(t,v+p,0.).rgb+textureLod(t,v-p,0.).rgb+textureLod(t,v+vec2(p.x,-p.y),0.).rgb+textureLod(t,v+vec2(-p.x,p.y),0.).rgb)*.25;vec3 delta=c-b;float edge=dot(abs(delta),vec3(.3,.59,.11))/(.025+dot(c+b,vec3(.3,.59,.11)));
+          c=max(c+delta*(.32*(1.-smoothstep(.08,.62,edge))),0.);}
         if(uBlur>.01){vec3 b=textureLod(t,v,1.+uBlur*4.5).rgb;c=mix(c,b,min(1.,uBlur*2.));}
         if(uHi>.5){float ao=texture2D(tA,v).r;c*=mix(vec3(ao),vec3(1.),.12+.38*smoothstep(1.2,5.,dot(c,vec3(.33))*uExp))*mix(vec3(1.),vec3(1.02,1.,.98),1.-ao);}
-        c*=uExp;c=min(c,vec3(60.));vec3 g3=textureLod(t,v,3.).rgb,g4=textureLod(t,v,4.5).rgb,g=(g3*.25+g4*.35+textureLod(t,v,6.).rgb*.4)*uExp;if(uCin>.5){float lc=dot(c,vec3(.33)),lb=dot(g3+g4,vec3(.166))*uExp;c*=clamp(1.+.30*(lc-lb)/(lc+lb+.10),.80,1.22);c+=max(g-.9,0.)*vec3(.16,.055,.015);}c+=max(g-.75,0.)*.30+g*.035;if(uHi>.5)c+=vec3(1.,.86,.62)*texture2D(tG,v).r*uGl;
+        // Use the existing bloom levels for a local exposure shoulder at windows.
+        vec3 g3=textureLod(t,v,3.).rgb,g4=textureLod(t,v,4.5).rgb,g=(g3*.25+g4*.35+textureLod(t,v,6.).rgb*.4)*uExp;
+        float room=smoothstep(1.6,7.,uExp), lb=dot(g3+g4,vec3(.166))*uExp;
+        float adapt=1./(1.+room*.34*max(0.,lb-.75));
+        c*=uExp*adapt;lb*=adapt;
+        c=min(c,vec3(60.));g/=1.+room*.77*max(0.,dot(g,vec3(.333))-.6);
+        if(uCin>.5){float lc=dot(c,vec3(.33));c*=clamp(1.+.30*(lc-lb)/(lc+lb+.10),.80,1.22);c+=max(g-.9,0.)*vec3(.16,.055,.015);}c+=max(g-.75,0.)*.30+g*.035;if(uHi>.5)c+=vec3(1.,.86,.62)*texture2D(tG,v).r*uGl;
         // Give low indoor values a gentler curve without bleaching lamps and windows.
-        float inside=smoothstep(1.6,5.,uExp);
+        float inside=room;
         float dark=1.-smoothstep(.035,.30,dot(c,vec3(.30,.59,.11)));
         c*=1.+inside*dark*.46;
         c*=1.-(r*r*.30+r*.10)*(1.-.35*inside);c=film(c);
-        float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.90);c=mix(c,c*vec3(.90,1.,1.05),smoothstep(.45,.0,l));c=mix(c,c*vec3(1.04,1.,.93),smoothstep(.35,1.,l));
+        float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.90);c=mix(c,c*vec3(.90,1.,1.05),1.-smoothstep(.0,.45,l));c=mix(c,c*vec3(1.04,1.,.93),smoothstep(.35,1.,l));
         if(uCin>.5){c*=mix(gLo,gHi,smoothstep(.02,.55,l));c=max(mix(vec3(l),c,uSat*(1.-.55*min(1.,uHurt))),0.);}
-        c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.14);c+=(n-.5)*mix(.035,.012,l);
+        c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.14);c+=(n-.5)*mix(.027,.010,l);
         c=mix(c,vec3(.25,.01,.005)*(.4+l),clamp(smoothstep(.2,1.2,r)*uHurt,0.,.85));c=mix(c,vec3(dot(c,vec3(.33)))*vec3(.8,.3,.27)*.5,uDead);c=mix(c,vec3(1.,.985,.94),uWhite);
-        float e=abs(d.y)*2.+d.x*d.x*.55;c*=smoothstep(uLid*1.35+.02,uLid*1.35-.22,e);
+        float e=abs(d.y)*2.+d.x*d.x*.55;c*=1.-smoothstep(uLid*1.35-.22,uLid*1.35+.02,e);
         gl_FragColor=vec4(c,1.);}`});
     this.s=new THREE.Scene();this.c=new THREE.OrthographicCamera(-1,1,1,-1,0,1);const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.m);q.frustumCulled=false;this.s.add(q);this.q=q;this.sun=new THREE.Vector3(-.432,.638,.638);this.iq=new THREE.Quaternion();this.glow=.0;this.expose=!!window.BORT?.depth}
   size(w,h,samples){this.rt?.dispose();const o={type:THREE.HalfFloatType,samples,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter};if(this.hi){o.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);o.depthTexture.minFilter=o.depthTexture.magFilter=THREE.NearestFilter}this.rt=new THREE.WebGLRenderTarget(w,h,o);this.u.t.value=this.rt.texture;this.u.uRes.value.set(w,h);this.u.uAsp.value=w/h;if(this.hi)this.hiSize(w,h)}

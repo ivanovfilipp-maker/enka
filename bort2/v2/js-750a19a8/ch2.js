@@ -53,7 +53,7 @@ export default function(E){
       trig.push({x:-112.6,z:82,r:1.1,f(){if(!V().torch){V().torch=true;snd.play('click',.8)}}});item('kit',-113.4,F0+1.0,-80.72,'Взять аптечку',()=>{if(P.kits>=3)return E.tip('Больше трёх не унести','Больше трёх не унести',3);drop('kit');grab({src:d.medkit,n:'medkit',pose:'bar',grip:GR.kit,at:[0,.2,0],hold:{p:[.10,-.30,-.42],r:[.1,.35,0]},to:'pocket',regoal:1,snd:'take',look:.35,done(){P.kits=Math.min(3,P.kits+1);snd.play('pocket',.6);E.tip('Аптечка: кнопка с крестом','H: перевязаться',5)}})},{r:1.9});
       item('am2',-109.95,F0+1.05,-85.1,'Взять патроны',()=>{drop('am2');grab({src:d.ammo2,n:'ammo',pose:'box',grip:GR.box,hold:{h:[[.085,-.125,-.33],[-.45,.62,-.64],[-.35,.45,.82]]},to:'pocket',regoal:1,snd:'box',look:.4,done(){P.rsv.pistol+=18;snd.play('pocket',.6)}})},{r:1.7})},{r:1.9,hl:'doorA'})}
   function look(){if(++G.looked<2||G.amb)return;G.amb=1;const go=()=>{if(G.amb===1){G.amb=2;ambush()}};after(3.0,()=>{goal('Вернитесь в зал',[-109.8,-84.6]);trig.push({x:-109.8,z:84.6,r:2.9,f(){after(.4,go)}});after(16,go)})}
-  function smash(n,yb){const d=D(),x=A[1]-.1;d[n].visible=false;snd.play('bigglass',1.1,{pos:{x,y:1.4,z:-yb},far:12});G.shake=.7;for(let i=0;i<46;i++)E.fx.add({x,y:F0+rnd(.85,2.05),z:-yb+rnd(-.6,.6),vx:rnd(-4.2,-.4),vy:rnd(-.6,1.6),vz:rnd(-1.2,1.2),g:8,dr:.5,s:rnd(.012,.05),a:.75,l:rnd(.5,1.1),k:1,r:.45,gn:.52,b:.5})}
+  function smash(n,yb){const d=D(),x=A[1]-.1;d[n].visible=false;E.fx.shards(x-.4,F0,-yb);if(Math.hypot(P.x-x,P.z+yb)<3.7)P.brace=.52;snd.play('bigglass',1.1,{pos:{x,y:1.4,z:-yb},far:12});G.shake=.7;for(let i=0;i<46;i++)E.fx.add({x,y:F0+rnd(.85,2.05),z:-yb+rnd(-.6,.6),vx:rnd(-4.2,-.4),vy:rnd(-.6,1.6),vz:rnd(-1.2,1.2),g:8,dr:.5,s:rnd(.012,.05),a:.75,l:rnd(.5,1.1),k:1,r:.45,gn:.52,b:.5})}
   function ambush(){goal('Отбейтесь',{foe:1});const j=(yb,n,sd)=>{const z=roofRun([[-99.5,yb-sd,gy(-99.5,yb-sd)],[-101.7,-86.5,gy(-101.7,-86.5)],[-103.7,yb,gy(-103.7,yb)],[-106.6,yb,F0,1.1]],{hp:72});z.end='walk';z.tag='amb';z.onHop=()=>smash(n,yb)};
     snd.play('scream',1,{pos:{x:-100,y:1,z:84},far:12});after(.9,()=>j(-83.9,'pane',2.6));after(1.6,()=>say('Павел','В окно!'));after(5.4,()=>j(-88.9,'pane3',-1));after(10.4,()=>j(-81.65,'pane2',4.8));
     after(10.6,()=>{G.wait=()=>{if(!H().list.some(z=>z.tag==='amb'&&!z.dead)&&!E.timers.length){G.wait=null;after(1,()=>{say('Павел','Ранена. И всё равно оставила мне дорогу.');check(6);ladder()})}}})}
@@ -77,6 +77,13 @@ export default function(E){
     solids:[[-105.3,-104.9,-86.65,-85.35,F0-1,F0+2.2,'','dA'],[GX-1.7,GX,-69.35,-69.1,gz,gz+2.2,'','dG']],
     reset,quit(){},sound:z=>z==='P'?'A':'Y',
     async boot(){const w=W();grid=await ground('data/c2/');w.grid=grid;nav=new Nav(grid);H().nav=nav;const d=D(),mk=(n,p)=>{const o=E.put(p,0,-50,0);d[n]=o;return o};for(const i of[0,1,2])mk('bottle'+i,'bottleG');mk('ammo2','ammo');mk('pane2','pane');mk('pane3','pane');E.fixDyn(['ammo','pane']);
+      // One pass per flat pane, with the reflection probe from this yard.
+      for(const pane of [d.pane,d.pane2,d.pane3])for(const {material:m} of pane.children){
+        if(m.name!=='glass')continue;
+        m.forceSinglePass=true;
+        m.envMap=w.env.G||m.envMap;
+        m.opacity=.26;m.roughness=.18;m.color.setRGB(.17,.23,.25);
+      }
       // petals on the ground
       linen=new Linen(w,scene);const T=[[-3.2,-5.8],[-6.5,-8.0],[-11,-10.2],[-16,-11.5],[-21.4,-12.3],[-29.6,-13.6],[-36,-14.5],[-42,-15.4],[-46.4,-20],[-50.2,-25.6],[-50.7,-31.6],[-54.2,-59.5],[-58.4,-64.6],[-63.4,-67.2],[-79.2,-86.6],[-78.8,-91.2]],g=w.prop('petal',w.zoneSH('Y')).children[0],I=new THREE.InstancedMesh(g.geometry,g.material,T.length*4),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();let k=0;for(const[x,y]of T)for(let i=0;i<4;i++){const s=rnd(1.3,2.1);M.compose(v0.set(x+rnd(-.35,.35),groundY(x,-y,0)+.035+(y<-60?.02:0),-y+rnd(-.3,.3)),q.setFromEuler(e.set(rnd(-.25,.25),rnd(0,6.28),rnd(-.25,.25))),v1.set(s,s,s));I.setMatrixAt(k++,M)}I.frustumCulled=false;scene.add(petals=I);
       // someone keeps a lamp lit in the school

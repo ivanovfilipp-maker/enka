@@ -43,9 +43,28 @@ export class Sound{
   voice(t,radio,g=1){const b=this.V?.[t];if(!b)return 0;if(this.live){const s=this.c.createBufferSource(),a=this.c.createGain();s.buffer=b;a.gain.value=g;s.connect(a).connect(this.vo);if(!radio){const w=this.c.createGain();w.gain.value=.16;a.connect(w).connect(this.rin)}s.start();this.vs=s;this.vt=b.duration+.2}return b.duration}
   hush(){try{this.vs?.stop()}catch{}this.vt=0}
   // hurt 0..1, danger 0..1, zone kind
-  update(dt,hurt,danger,zone){if(!this.on)return;const t=this.c.currentTime;this.duck=Math.max(0,(this.duck||0)-dt*.7);this.vt=Math.max(0,(this.vt||0)-dt);const talk=this.vt>0?1:0;this.fight+=((danger>.5?1:0)-this.fight)*(1-Math.exp(-dt*(danger>.5?1.6:.35)));
+  // Positional details are heard only by the player. They never send AI events.
+  route(chapter){
+    this.cues=({
+      1:[[5.8,8.4,-.7,2.9,'cloth',.20,.78],[.1,4.5,-.4,2,'drip',.29,.84]],
+      2:[[-10,5.1,3.6,9,'close',.41,.76],[-20.5,1.48,12.84,1.45,'cloth',.24,1.07],[-84.5,2.1,100.3,7,'creak',.36,.88]],
+      3:[[-150.3,1.1,123.2,8,'wood',.23,.7],[-159.8,3.3,128.5,6,'iron',.13,.75]],
+      4:[[-193,.7,72,5,'click',.2,.66],[-139,1.8,74.2,3,'creak',.18,.78]]
+    })[chapter];
+    this.cueTime=0
+  }
+  update(dt,hurt,danger,zone,effort=0){if(!this.on)return;const t=this.c.currentTime;this.duck=Math.max(0,(this.duck||0)-dt*.7);this.vt=Math.max(0,(this.vt||0)-dt);const talk=this.vt>0?1:0;this.fight+=((danger>.5?1:0)-this.fight)*(1-Math.exp(-dt*(danger>.5?1.6:.35)));
+    if(this.cues?.length&&!danger&&!talk&&(this.cueTime-=dt)<=0){
+      this.cueTime=.24;
+      for(let i=0;i<this.cues.length;i++){
+        const [x,y,z,r,s,g,rate]=this.cues[i];
+        if((x-this.ear.x)**2+(y-this.ear.y)**2+(z-this.ear.z)**2>r*r)continue;
+        this.play(s,g,{pos:{x,y,z},rate,far:r*.85});
+        this.cues.splice(i,1);this.cueTime=2;break
+      }
+    }
     if(zone!==this.z0){this.z0=zone;this.room(zone==='Y'?'Y':zone==='S'?'S':'A')}this.A.yard.set(zone==='Y'?.62:zone==='S'?.16:.10,.6);this.A.room.set(zone==='Y'?.05:.5,.6);
-    if(danger>.5&&this.fight<.06&&t-(this.fe??-99)>14&&!this.calm)this.play('fightin',.42,{bus:this.mus,wet:0});if(danger>.5||this.fight>.3)this.fe=t;this.M.fight.set(this.fight>.04?this.fight*.75*(1-.35*talk):0,.4);this.M.dread.set((this.calm?0:.55)*(1-this.fight*.6)*(1-.4*talk),.8);this.heart.set(hurt>.25?hurt*.9:0,.2);this.breath.set(hurt>.35?hurt*.8:0,.3);
+    if(danger>.5&&this.fight<.06&&t-(this.fe??-99)>14&&!this.calm)this.play('fightin',.42,{bus:this.mus,wet:0});if(danger>.5||this.fight>.3)this.fe=t;this.M.fight.set(this.fight>.04?this.fight*.75*(1-.35*talk):0,.4);this.M.dread.set((this.calm?0:.55)*(1-this.fight*.6)*(1-.4*talk),.8);this.heart.set(hurt>.25?hurt*.9:0,.2);this.breath.set(Math.max(hurt>.35?hurt*.8:0,effort*effort*.46*(1-.58*talk)),.3);
     const h=hurt>.4?hurt:0;if(Math.abs(h-(this.h0??-1))>.03){this.h0=h;this.lp.frequency.setTargetAtTime(18000-h*13500,t,.4)}
     if((this.nx=(this.nx??5)-dt)<0){this.nx=rnd(5,13);const a=rnd(0,6.28),d=rnd(14,30),p={x:this.ear.x+Math.cos(a)*d,y:this.ear.y+6,z:this.ear.z+Math.sin(a)*d};if(zone==='Y')this.play(Math.random()<.45?'crow':Math.random()<.6?'bird':'dog',.8,{pos:p,far:18});else{const k=Math.random();k<.45?this.play('drip',.7,{pos:{x:p.x*.3+this.ear.x*.7,y:this.ear.y,z:p.z*.3+this.ear.z*.7},far:6}):k<.75?this.play('creak',.22,{pos:p,far:16,rate:.7}):this.play('groan',.5,{pos:p,far:12,rate:.8})}}}
 }
