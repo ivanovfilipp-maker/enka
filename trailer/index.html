@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1213">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Последний борт · Уличный трейлер</title>
+<style>
+*{box-sizing:border-box}html{background:#0d1213;color:#fff8e9;font:16px system-ui,sans-serif}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 18%,#233030,transparent 65%)}
+main{width:min(100%,460px);display:grid;gap:12px;justify-items:center}
+header,footer{display:flex;gap:10px;width:100%;align-items:center;justify-content:space-between}
+h1{font-size:18px;letter-spacing:-.4px;line-height:1.2;margin:0}header span{color:#c5cdca;font-size:13px}
+section{position:relative;aspect-ratio:9/16;width:min(100%,max(230px,calc(56.25vh - 93px)));width:min(100%,max(230px,calc(56.25svh - 93px)));background:#050809;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px #0005}
+video{display:block;width:100%;height:100%;background:#000}
+#wait{position:absolute;inset:0;display:grid;align-content:center;padding:22px;gap:18px;justify-items:center;text-align:center;background:linear-gradient(#202a28,#0d1314);font-size:15px}
+[hidden]{display:none!important}progress{accent-color:#f29caa;width:80%;height:7px}small{font-size:12px;line-height:1.5;color:#b7c4c0;text-align:center}
+a,button{display:block;flex:1;padding:13px 8px;text-align:center;text-decoration:none;line-height:1.2;font:600 15px system-ui,sans-serif;color:#121718;background:#f7efdc;border-radius:12px;border:0;cursor:pointer}
+button{background:#f5a2b1}#retry{padding:10px 20px}
+@media(orientation:landscape) and (max-height:570px){main{grid-template-columns:auto 1fr;width:min(92vw,600px)}section{grid-column:1;grid-row:1/4;width:calc(56.25svh - 18px)}header,footer{flex-direction:column}a,button{width:100%}}
+</style>
+<main>
+<header><h1>Последний борт</h1><span>Энка · 00:50</span></header>
+<section>
+<video controls playsinline preload="auto" aria-label="Уличный трейлер игры «Последний борт»"></video>
+<div id="wait"><span role="status">Загружаю трейлер…</span><progress max="20811312"></progress><button id="retry" hidden>Повторить</button></div>
+</section>
+<footer><a id="save" href="https://raw.githubusercontent.com/ivanovfilipp-maker/enka/temp-bort-trailer/Bort-Enka-Reels.mp4" download="Bort-Enka-Reels.mp4">Скачать MP4</a><button id="send" hidden>Поделиться</button></footer>
+<small id="note">1080 × 1920 · 20,8 МБ</small>
+</main>
+<script>
+const $=s=>document.querySelector(s), v=$('video'), box=$('#wait'), label=$('[role=status]'), bar=$('progress'), save=$('#save'), send=$('#send'), retry=$('#retry'), note=$('#note'), src=save.href;
+let clip;
+async function load(){
+ try {
+ const res=await fetch(src,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ const parts=[];
+ if(res.body && res.body.getReader){
+  const rd=res.body.getReader();bar.value=0;
+  while(true){const r=await rd.read();if(r.done)break;parts.push(r.value);bar.value+=r.value.length;}
+ }else parts.push(await res.blob());
+ clip=new File(parts,'Bort-Enka-Reels.mp4',{type:'video/mp4'});
+ if(clip.size!==bar.max)throw Error('size');
+ const url=URL.createObjectURL(clip);
+ save.href=url;
+ v.onloadedmetadata=()=>{box.hidden=true;if(v.paused&&v.currentTime===0)v.currentTime=.25};
+ v.onerror=()=>{label.textContent='Откройте скачанный MP4 в плеере телефона.';box.hidden=false;bar.hidden=true;retry.hidden=false};
+ v.src=url;v.load();box.hidden=true;
+ if(navigator.share&&navigator.canShare&&navigator.canShare({files:[clip]})){send.hidden=false;note.textContent='1080 × 1920 · 20,8 МБ · На iPhone нажмите «Поделиться», затем «Сохранить видео».'}
+ }catch(e){bar.hidden=true;retry.hidden=false;label.textContent='Не удалось загрузить трейлер. Попробуйте ещё раз или скачайте MP4.'}
+}
+retry.onclick=()=>location.reload();
+send.onclick=async()=>{try{await navigator.share({files:[clip]})}catch(e){if(e.name!=='AbortError')note.textContent='Нажмите «Скачать MP4» или откройте страницу в браузере.'}};
+load();
+</script>
+</html>
